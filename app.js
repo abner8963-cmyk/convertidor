@@ -1,3 +1,5 @@
+import { capaDeTexto, envolver, giroDe, tamVisible, necesitaFuenteOcr, incrustarFuenteOcr } from "./lib/capa-ocr.mjs";
+
 const $ = (id) => document.getElementById(id);
 const CACHE_COMPARTIDO = "convertidor-compartido"; // igual que en sw.js
 const CACHE_LO = "convertidor-lo-2.7.2";       // igual que en sw.js
@@ -1310,8 +1312,6 @@ function unPdf(s) {            // s = "Num" o "Marca"; devuelve una función que
   });
   return () => actual;
 }
-const giroDe = (p) => ((p.getRotation().angle % 360) + 360) % 360;
-function tamVisible(p) { const c = p.getCropBox(); return giroDe(p) % 180 ? [c.height, c.width] : [c.width, c.height]; }
 // Algo de ancho × alto, con su centro en (cx, cy) medido desde la esquina de abajo a la izquierda
 // de la hoja como se ve, e inclinado «angulo» grados → dónde y cómo dibujarlo en el PDF
 function colocar(L, p, cx, cy, ancho, alto, angulo) {
@@ -1320,15 +1320,6 @@ function colocar(L, p, cx, cy, ancho, alto, angulo) {
   const [x, y] = r === 90 ? [c.x + c.width - vy, c.y + vx] : r === 180 ? [c.x + c.width - vx, c.y + c.height - vy]
     : r === 270 ? [c.x + vy, c.y + c.height - vx] : [c.x + vx, c.y + vy];
   return { x, y, rotate: L.degrees(angulo + r) };
-}
-// Encierra lo que ya tenía la página entre q y Q: hay PDF que dejan las medidas cambiadas al
-// terminar de dibujar, y lo nuevo saldría movido o de otro tamaño
-function envolver(doc, p) {
-  p.node.normalize();
-  const contenido = p.node.Contents();
-  if (!contenido || typeof contenido.insert !== "function") return;
-  contenido.insert(0, doc.context.register(doc.context.stream("q\n")));
-  contenido.push(doc.context.register(doc.context.stream("\nQ\n")));
 }
 function medirTexto(fuente, texto, size) {
   try { return fuente.widthOfTextAtSize(texto, size); }
@@ -1599,6 +1590,25 @@ function tesseractListo() {
     document.head.append(s);
   });
 }
+let _fuenteOcr;
+function recursosFuenteOcr() {
+  return _fuenteOcr ||= Promise.all([
+    new Promise((ok, mal) => {
+      const s = document.createElement("script");
+      s.src = new URL("ocr/fontkit-1.1.1.min.js", base).href;
+      s.onload = () => ok(window.fontkit);
+      s.onerror = mal;
+      document.head.append(s);
+    }),
+    fetch(new URL("ocr/navaja-ocr.woff", base)).then((r) => {
+      if (!r.ok) throw new Error();
+      return r.arrayBuffer();
+    }),
+  ]).catch(() => {
+    _fuenteOcr = null;
+    throw new Error("No se pudo cargar la fuente del OCR. Revisa tu internet e intenta otra vez.");
+  });
+}
 async function lectorOcr(idioma, alAvanzar) {
   const T = await tesseractListo(), carpeta = new URL("ocr", base).href;
   try {
@@ -1619,6 +1629,7 @@ async function pdfDeImagenes(fs) {
   }
   return doc.save();
 }
+const esHebreo = (s) => /\p{Script=Hebrew}/u.test(s) && !/[\p{Script=Latin}\p{Script=Greek}]/u.test(s);
 // Filtra el texto dudoso y conserva las cajas para la capa del PDF.
 function textoReconocido(data, minimo = 3) {
   const letras = (w) => (w.text.match(/[\p{L}\p{N}]/gu) || []).length;
@@ -1628,7 +1639,15 @@ function textoReconocido(data, minimo = 3) {
     for (const li of pa.lines) {
       const buenas = li.words.filter((w) => w.text.trim() && (w.confidence >= 75 || (w.confidence >= 50 && letras(w) >= 4)));
       palabras.push(...buenas);
-      if (buenas.length) renglones.push(buenas.map((w) => w.text).join(" "));
+      // Tesseract a veces da el hebreo de izquierda a derecha y a veces no: las palabras hebreas
+      // seguidas se ordenan por su lugar en la hoja, de derecha a izquierda (orden de lectura)
+      const orden = [];
+      for (let i = 0; i < buenas.length;) {
+        let j = i;
+        while (j < buenas.length && esHebreo(buenas[j].text)) j++;
+        if (j > i) { orden.push(...buenas.slice(i, j).sort((a, b) => b.bbox.x0 - a.bbox.x0)); i = j; } else orden.push(buenas[i++]);
+      }
+      if (orden.length) renglones.push(orden.map((w) => w.text).join(" "));
     }
     if (renglones.length) parrafos.push(renglones.join("\n"));
   }
@@ -1680,29 +1699,6 @@ async function leerPaginas(bytes, cuales, idioma, avance) {
     vista.destroy();
   }
 }
-// Escribe las palabras, invisibles, en su lugar: cada una del ancho que ocupa en la hoja
-function capaDeTexto(L, doc, fuente, p, palabras, esc, escY = esc) {
-  const c = p.getCropBox(), r = giroDe(p), [, H] = tamVisible(p);
-  const t = r * Math.PI / 180, co = Math.round(Math.cos(t)), se = Math.round(Math.sin(t));
-  const ops = [L.pushGraphicsState(), L.beginText(), L.setTextRenderingMode(L.TextRenderingMode.Invisible)];
-  let clave = null;
-  for (const w of palabras) {
-    const texto = [...w.text].filter((ch) => { try { fuente.encodeText(ch); return true; } catch { return false; } }).join("").trim();
-    const ancho = (w.bbox.x1 - w.bbox.x0) / esc;
-    if (!texto || !(ancho > 0)) continue;
-    const size = Math.min(300, Math.max(1, ancho / fuente.widthOfTextAtSize(texto, 1)));
-    const vx = w.bbox.x0 / esc, vy = H - (w.baseline && w.baseline.y0 > 0 ? Math.max(w.baseline.y0, w.baseline.y1) : w.bbox.y1) / escY;
-    const [x, y] = r === 90 ? [c.x + c.width - vy, c.y + vx] : r === 180 ? [c.x + c.width - vx, c.y + c.height - vy]
-      : r === 270 ? [c.x + vy, c.y + c.height - vx] : [c.x + vx, c.y + vy];
-    clave ||= p.node.newFontDictionary("OCR", fuente.ref);
-    ops.push(L.setFontAndSize(clave, size), L.setTextMatrix(co, se, -se, co, x, y), L.showText(fuente.encodeText(texto + " ")));
-  }
-  if (!clave) return 0;
-  envolver(doc, p);
-  p.pushOperators(...ops, L.endText(), L.popGraphicsState());
-  return 1;
-}
-
 // ---------------------------------------------------------------- 14b. reparar el texto roto
 // Hay PDF (p. ej. los que hacía Mac OS X 10.5) cuyas fuentes no dicen qué letra es cada código: se ven
 // bien, pero al copiar sale basura. Cada dibujo de letra se repite miles de veces, así que basta leer
@@ -2026,19 +2022,25 @@ $("botonOcr").onclick = async () => {
   if (!a) return;
   $("botonOcr").disabled = true;
   try {
+    const idioma = $("idiomaOcr").value;
     const cuales = enOrden(a.fotos ? "" : $("paginasOcr").value, a.total);
     aviso("avisoOcr", "Preparando el lector de texto (la primera vez tarda: baja unos 9 MB)…");
     // Si las fuentes traen el texto roto, primero se reparan (basta leer unas cuantas hojas)
-    const reparo = a.fotos ? null : await repararTexto(a.bytes, cuales, $("idiomaOcr").value, (parte, hojas) =>
+    const reparo = a.fotos ? null : await repararTexto(a.bytes, cuales, idioma, (parte, hojas) =>
       hojas && aviso("avisoOcr", `El texto de este PDF viene roto; aprendiendo sus letras (${hojas === 1 ? "1 hoja leída" : hojas + " hojas leídas"})… ${Math.floor(parte * 100)} %`));
     const bytes = reparo ? reparo.bytes : a.bytes;
     if (reparo) aviso("avisoOcr", "Revisando las hojas…");
-    const paginas = await leerPaginas(bytes, cuales, $("idiomaOcr").value, (hechas, total) =>
+    const paginas = await leerPaginas(bytes, cuales, idioma, (hechas, total) =>
       aviso("avisoOcr", hechas < 0 ? $("avisoOcr").textContent
         : total === 1 ? `Leyendo… ${Math.round(hechas * 100)} %` : `Leyendo ${paginasTxt(total)}… ${Math.floor(hechas * 100 / total)} %`));
     aviso("avisoOcr", "Armando el PDF…");
     const L = await pdfLib(), doc = await L.PDFDocument.load(bytes);
     const fuente = await doc.embedFont(L.StandardFonts.Helvetica);
+    let fuenteUnicode;
+    if (paginas.some((x) => x.palabras?.some((w) => necesitaFuenteOcr(fuente, w.text)))) {
+      const [fontkit, datos] = await recursosFuenteOcr();
+      fuenteUnicode = await incrustarFuenteOcr(doc, fontkit, datos);
+    }
     let leidas = 0, yaTenian = 0, cambiadas = 0;
     for (const [k, x] of paginas.entries()) {
       if (!x.palabras) { yaTenian++; continue; }
@@ -2051,7 +2053,7 @@ $("botonOcr").onclick = async () => {
         doc.removePage(cuales[k] + 1);
         cambiadas++;
       }
-      leidas += capaDeTexto(L, doc, fuente, p, x.palabras, x.esc);
+      leidas += capaDeTexto(L, doc, fuente, p, x.palabras, x.esc, x.esc, fuenteUnicode);
     }
     const texto = paginas.map((x) => x.texto).filter(Boolean).join("\n\n");
     if (!leidas && !yaTenian) throw new Error("No se encontró texto. Revisa que la hoja esté derecha y se lea bien.");

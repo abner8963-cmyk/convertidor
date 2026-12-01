@@ -661,11 +661,15 @@
       <div id="opcionesOcr" hidden>
         <div class="opciones">
           <label class="campo">Idioma del documento
-            <select id="idiomaOcr">
+            <select id="idiomaOcr" aria-describedby="descargaIdiomasOcr">
               <option value="spa+eng">Español e inglés</option>
               <option value="spa">Solo español (más rápido)</option>
               <option value="eng">Solo inglés (más rápido)</option>
+              <option value="spa+grc+eng">Español con griego (comentarios bíblicos)</option>
+              <option value="spa+heb">Español con hebreo</option>
+              <option value="spa+grc+heb">Español, griego y hebreo</option>
             </select>
+            <small id="descargaIdiomasOcr">Modelos adicionales en el primer uso: griego 1,09 MB, hebreo 0,58 MB, ambos 1,67 MB.</small>
           </label>
           <label class="campo" id="campoPaginasOcr">Páginas
             <input type="text" id="paginasOcr" autocomplete="off" placeholder="Todas">

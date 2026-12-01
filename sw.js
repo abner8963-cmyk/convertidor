@@ -7,7 +7,7 @@
 //    si por algo faltan, aquí se arman igual.
 // 3. Guarda la página y sus scripts para que funcione sin internet.
 
-const VERSION = "33";
+const VERSION = "34";
 const CACHE_COMPARTIDO = "convertidor-compartido";
 const CACHE_APP = "convertidor-app-" + VERSION;
 const CACHE_LO = "convertidor-lo-2.7.2";          // cambia solo si cambia LibreOffice
@@ -15,12 +15,12 @@ const CACHE_HEIC = "convertidor-heic-kvazaar-1";
 const ARCHIVOS_HEIC = new Set(["lib/libheif.js", "lib/libheif.wasm", "lib/heic-enc.mjs", "lib/heic-enc.wasm"]);
 const CACHE_MUPDF = "convertidor-mupdf-1.28.6";
 const CACHE_FASE4 = "convertidor-fase4b-1";
-const CACHE_OCR = "convertidor-ocr-7.0.0";        // cambia solo si cambia Tesseract o sus idiomas
+const CACHE_OCR = "convertidor-ocr-7.0.0";        // los recursos nuevos se guardan al primer uso
 const APP = ["./", "index.html", "app.js", "app.css", "manifest.webmanifest", "icono.svg", "icono-192.png", "icono-512.png", "partes.json",
              "comparar-pdf/", "pdf-a-markdown/", "pdf-a-powerpoint/", "pdf-a-excel/", "marca-de-agua-imagen/",
              "pdf-a-pdfa/", "quitar-fondo/", "mejorar-foto/", "difuminar-caras/",
              "html-a-pdf/", "pedir-firmas-pdf/", "traducir-pdf/", "resumir-pdf/",
-             "lib/fase4/worker.js", "lib/pdf-lib.min.js", "lib/pdf.min.mjs", "lib/pdf.worker.min.mjs", "lib/qpdf.js", "lib/qpdf.wasm", "lib/mupdf-pdf.mjs", "lo/soffice.js", "lo/soffice.worker.js", "lo/browser.js", "lo/browser.worker.global.js"];
+             "lib/fase4/worker.js", "lib/capa-ocr.mjs", "lib/pdf-lib.min.js", "lib/pdf.min.mjs", "lib/pdf.worker.min.mjs", "lib/qpdf.js", "lib/qpdf.wasm", "lib/mupdf-pdf.mjs", "lo/soffice.js", "lo/soffice.worker.js", "lo/browser.js", "lo/browser.worker.global.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE_APP).then((c) => c.addAll(APP)).then(() => self.skipWaiting()));
@@ -162,6 +162,7 @@ self.addEventListener("fetch", (e) => {
   }
   if (url.pathname.endsWith("/lo/soffice.wasm")) return e.respondWith(deLibreOffice(e.request, "soffice.wasm"));
   if (url.pathname.endsWith("/lo/soffice.data")) return e.respondWith(deLibreOffice(e.request, "soffice.data"));
+  // Incluye los modelos de idioma, la fuente Unicode y fontkit.
   if (url.pathname.includes("/ocr/")) return e.respondWith(recursoBajoDemanda(e.request, CACHE_OCR));
   const ruta = url.pathname.slice(new URL(self.registration.scope).pathname.length);
   const esMuPdf = ruta.startsWith("lib/mupdf/");

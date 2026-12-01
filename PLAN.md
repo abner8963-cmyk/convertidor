@@ -110,3 +110,4 @@ Banco de pruebas para todas: py-pdf/sample-files + los archivos reales del pendi
 6. qpdf con excepciones — solo si MuPDF.js no repara lo suficiente
 7. decodificadores JBIG2/CCITT de pdf.js — solo si MuPDF.js no saca bien esas imágenes
 8. diff-pdf — idea para una vista de diferencias en Comparar PDF
+9. MuPDF en más herramientas (ya se baja, no suma peso): PDF a Word/Markdown/Excel/PowerPoint (texto con posición y fuentes), Comprimir PDF (recomprimir imágenes), texto para Traducir/Resumir, Unir/Dividir/Organizar sin perder marcadores y enlaces, Llenar formulario, PDF a imágenes/miniaturas/Comparar, Proteger AES-256, herramienta nueva «Limpiar PDF» (metadatos, JavaScript, adjuntos). Confirmar antes que mupdf.js trae cada función.

@@ -246,7 +246,7 @@ PAGINAS = [
       ("¿Sirve con un PDF que se descargó a medias?",
        "Sí: se recuperan las páginas que alcanzaron a bajar.")]),
     ("ocr-pdf", "ocr", "Reconocer texto (OCR)",
-     "Convierte un PDF escaneado o fotos en un PDF donde puedes buscar y copiar el texto. OCR en español e inglés, gratis y sin subir tus archivos.",
+     "Convierte un PDF escaneado o fotos en un PDF donde puedes buscar y copiar el texto. OCR en español e inglés, con opciones para griego antiguo y hebreo. Gratis y sin subir tus archivos.",
      ["Elige el PDF escaneado o las fotos.",
       "Elige el idioma y las páginas.",
       "Descarga el PDF con texto y, si quieres, el .txt."],
