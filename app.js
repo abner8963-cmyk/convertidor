@@ -502,6 +502,9 @@ function pdfLib() {
     document.head.append(s);
   });
 }
+function muPdfListo() {
+  return import(new URL("lib/mupdf-pdf.mjs", base).href);
+}
 async function abrirPdf(f) {
   const { PDFDocument } = await pdfLib();
   try { return await PDFDocument.load(await f.arrayBuffer()); }
@@ -2678,10 +2681,23 @@ $("botonEd").onclick = async () => {
     const utiles = objetos.filter((o) => o.t !== "texto" || o.texto.trim());
     if (!utiles.length) throw new Error("Todavía no has puesto nada en la hoja.");
     aviso("avisoEd", "Guardando…");
-    const L = await pdfLib(), doc = await abrirPdf(a.f);
+    const L = await pdfLib();
     const fuentes = {}, imagenes = new Map(), envueltas = new Set(), reemplazos = new Map();
     const borrados = utiles.filter((o) => o.t === "borrar");
+    let doc, soloBorrados, redactado = false;
     if (borrados.length) {
+      aviso("avisoEd", "Borrando con MuPDF…");
+      await pintar();
+      try {
+        const { borrarConMuPdf } = await muPdfListo();
+        const salida = borrarConMuPdf(await a.f.arrayBuffer(), borrados, a.total);
+        if (borrados.length === utiles.length) soloBorrados = salida;
+        else doc = await L.PDFDocument.load(salida);
+        redactado = true;
+      } catch (e) { console.warn("MuPDF no pudo aplicar los recuadros", e); }
+    }
+    if (!doc && !soloBorrados) doc = await abrirPdf(a.f);
+    if (borrados.length && !redactado) {
       const fuenteCapa = await doc.embedFont(L.StandardFonts.Helvetica);
       for (const i of new Set(borrados.map((o) => o.i))) {
         aviso("avisoEd", `Borrando de verdad en la página ${i + 1}…`);
@@ -2735,8 +2751,9 @@ $("botonEd").onclick = async () => {
       }
     }
     if (reemplazos.size) limpiarHuerfanos(L, doc, reemplazos);
-    const bytes = await doc.save();
-    filaDescarga($("salidaEd"), bytes, sinExt(a.f.name) + " (editado).pdf", `${utiles.length === 1 ? "1 cambio" : utiles.length + " cambios"} en ${paginasTxt(envueltas.size)}`);
+    const bytes = soloBorrados ?? await doc.save();
+    const paginasEditadas = new Set(utiles.map((o) => o.i)).size;
+    filaDescarga($("salidaEd"), bytes, sinExt(a.f.name) + " (editado).pdf", `${utiles.length === 1 ? "1 cambio" : utiles.length + " cambios"} en ${paginasTxt(paginasEditadas)}`);
     aviso("avisoEd", "Listo. Descarga el PDF aquí abajo; puedes seguir editando y guardar otra vez.");
     $("salidaEd").scrollIntoView({ block: "nearest", behavior: "smooth" });
   } catch (e) {
@@ -3790,12 +3807,9 @@ $("botonRP").onclick = async () => {
 };
 
 // ---------------------------------------------------------------- 20. reparar PDF
-// Del mejor intento al último recurso: (1) qpdf lo vuelve a escribir (sirve si el archivo se puede
-// leer pero otros programas se atoran); (2) pdf-lib lo lee objeto por objeto sin hacer caso del
-// índice dañado; (3) si se perdió el final (descarga a medias) o el índice de páginas, se buscan
-// las páginas sueltas en el archivo —también dentro de los flujos de objetos comprimidos— y se les
-// arma un índice nuevo; (4) PDF.js, que abre casi todo, dibuja cada página y se arma un PDF de
-// imágenes (se ve igual, pero el texto ya no se puede copiar).
+// Primero qpdf reescribe la estructura. MuPDF repara el índice al abrir y vuelve a guardar.
+// Si fallan, pdf-lib lee objeto por objeto, luego se buscan las páginas sueltas y se arma
+// otro índice. Como último recurso, PDF.js dibuja las páginas para armar un PDF de imágenes.
 // (El qpdf del navegador no sabe reconstruir por su cuenta: se detiene en el primer error.)
 async function paginasQueAbre(bytes, estricto) {
   try {
@@ -3910,13 +3924,25 @@ zonaDeArchivos($("zonaRep"), $("archivoRep"), async (fs) => {
     // 1. qpdf: solo si lee el archivo sin errores
     decir("Revisando la estructura…");
     await pintar();
-    const r = await qpdf(["/in.pdf", "/out.pdf"], bytes);
-    if (r.malaClave) throw new Error("Este PDF tiene contraseña; quítasela primero con «Quitar contraseña».");
-    if (r.codigo === 0 && r.salida) {
+    const r = await qpdf(["/in.pdf", "/out.pdf"], bytes).catch((e) => {
+      console.warn("No se pudo ejecutar qpdf", e);
+      return null;
+    });
+    if (r?.malaClave) throw new Error("Este PDF tiene contraseña; quítasela primero con «Quitar contraseña».");
+    if (r?.codigo === 0 && r.salida) {
       const n = await paginasQueAbre(r.salida, true);
-      if (n && n >= maximo) return listo(r.salida, n, "Este PDF no tenía errores en su estructura; igual se guardó una copia reescrita. Si un programa no lo abre, prueba con esta copia.");
+      if (n && n >= maximo) return listo(r.salida, n, "qpdf pudo leer la estructura y guardó una copia reescrita. Si un programa no lo abre, prueba con esta copia.");
     }
-    // 2. pdf-lib, objeto por objeto
+    // 2. MuPDF: reconstruye el índice al abrir y guarda una copia limpia.
+    decir("Reparando con MuPDF…");
+    await pintar();
+    try {
+      const { repararConMuPdf } = await muPdfListo();
+      const salida = repararConMuPdf(bytes, maximo);
+      const n = await paginasQueAbre(salida.bytes, true);
+      if (n === salida.paginas) return listo(salida.bytes, n, "Listo: MuPDF reparó la estructura y guardó una copia.");
+    } catch (e) { console.warn("MuPDF no pudo reparar el archivo", e); }
+    // 3. pdf-lib, objeto por objeto
     decir("Reparando…");
     await pintar();
     const { PDFDocument } = await pdfLib();
@@ -3925,16 +3951,16 @@ zonaDeArchivos($("zonaRep"), $("archivoRep"), async (fs) => {
       const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, throwOnInvalidObject: false, updateMetadata: false });
       if (!doc.isEncrypted && doc.getPageCount()) { salida2 = await doc.save(); n2 = await paginasQueAbre(salida2, true); }
     } catch (e) { console.warn("pdf-lib no pudo leerlo tal cual", e); }
-    if (n2 && n2 >= maximo) return listo(salida2, n2, "Listo: el archivo estaba dañado y se volvió a armar.");
-    // 3. índice nuevo con las páginas que se encuentren
+    if (n2 && n2 >= maximo) return listo(salida2, n2, "Listo: pdf-lib volvió a armar el archivo dañado.");
+    // 4. índice nuevo con las páginas que se encuentren
     let n3 = 0, salida3 = null, perdidas = 0;
     try { const x = await reconstruir(bytes); if (x) { salida3 = x.bytes; perdidas = x.perdidas; n3 = await paginasQueAbre(salida3, true); } }
     catch (e) { console.warn("No se pudo reconstruir", e); }
     const nota3 = `Listo: se perdió el índice del archivo (pasa con descargas a medias) y se rearmó con ${paginasTxt(n3)}.`
       + (perdidas ? ` Otras ${perdidas} se perdieron: su contenido estaba en la parte dañada o que no se descargó.` : "") + " Revisa que estén completas y en orden.";
     if (n3 && n3 >= Math.max(maximo, n2)) return listo(salida3, n3, nota3);
-    if (n2 && n2 >= maximo) return listo(salida2, n2, "Listo: el archivo estaba dañado y se volvió a armar.");
-    // 4. rescate como imágenes
+    if (n2 && n2 >= maximo) return listo(salida2, n2, "Listo: pdf-lib volvió a armar el archivo dañado.");
+    // 5. rescate como imágenes
     if (!maximo) {
       if (n3 || n2) return n3 >= n2 ? listo(salida3, n3, nota3) : listo(salida2, n2, "Listo: se recuperó lo que se pudo.");
       throw new Error(`«${f.name}» está demasiado dañado: no se encontró ninguna página que recuperar.`);
@@ -4141,7 +4167,7 @@ $("botonFo").onclick = async () => {
 // Se recorren los recursos de cada página (y de los dibujos que llevan dentro) buscando objetos
 // imagen. Los JPG se sacan tal cual (sus bytes, sin perder nada); los demás se decodifican aquí
 // —gris, RGB, CMYK, con paleta, de 1 a 16 bits, con o sin transparencia— y se guardan en PNG.
-// Los de fax (CCITT) y JBIG2, típicos de escaneos en blanco y negro, no se saben leer aquí.
+// Si la decodificación local falla (por ejemplo, con CCITT o JBIG2), se intenta con MuPDF.
 let paraSacar = null;           // { f, total }
 zonaDeArchivos($("zonaSI"), $("archivoSI"), async (fs) => {
   const f = fs.find(esPdf);
@@ -4263,16 +4289,15 @@ async function pixelesDe(L, obj, tamano) {
   const mascara = sm?.dict ? sm : mk?.dict ? mk : null;
   if (mascara) {
     const m = await pixelesDe(L, mascara, true);
-    if (m) {
-      let alfa = m.px;
-      if (m.w !== w || m.h !== h) {      // otro tamaño: se estira
-        const c = lienzoNuevo(m.w, m.h); c.getContext("2d").putImageData(new ImageData(m.px, m.w, m.h), 0, 0);
-        const c2 = lienzoNuevo(w, h), ctx = c2.getContext("2d", { willReadFrequently: true }); ctx.drawImage(c, 0, 0, w, h);
-        alfa = ctx.getImageData(0, 0, w, h).data;
-      }
-      const esMascara = mascara === mk;          // de 1 bit: ya viene como transparencia (canal 3)
-      for (let i = 0; i < w * h; i++) px[i * 4 + 3] = esMascara ? alfa[i * 4 + 3] : alfa[i * 4];
+    if (!m) return null;            // el respaldo conserva también la máscara
+    let alfa = m.px;
+    if (m.w !== w || m.h !== h) {      // otro tamaño: se estira
+      const c = lienzoNuevo(m.w, m.h); c.getContext("2d").putImageData(new ImageData(m.px, m.w, m.h), 0, 0);
+      const c2 = lienzoNuevo(w, h), ctx = c2.getContext("2d", { willReadFrequently: true }); ctx.drawImage(c, 0, 0, w, h);
+      alfa = ctx.getImageData(0, 0, w, h).data;
     }
+    const esMascara = mascara === mk;          // de 1 bit: ya viene como transparencia (canal 3)
+    for (let i = 0; i < w * h; i++) px[i * 4 + 3] = esMascara ? alfa[i * 4 + 3] : alfa[i * 4];
   }
   return { w, h, px };
 }
@@ -4286,7 +4311,7 @@ $("botonSI").onclick = async () => {
     await pintar();
     const L = await pdfLib(), { PDFName, PDFDict, PDFRawStream } = L, nom = (s) => PDFName.of(s);
     const doc = await abrirPdf(a.f), chicas = $("chicasSI").checked;
-    const vistas = new Set(), lista = [];          // { obj, pagina }
+    const vistas = new Set(), lista = [];          // { obj, ref, pagina }
     const recorrer = (recursos, pagina, prof) => {
       const xo = recursos instanceof PDFDict ? recursos.lookup(nom("XObject")) : null;
       if (!(xo instanceof PDFDict)) return;
@@ -4295,42 +4320,60 @@ $("botonSI").onclick = async () => {
         if (!(obj instanceof PDFRawStream) || vistas.has(obj)) continue;
         vistas.add(obj);
         const sub = obj.dict.get(nom("Subtype"));
-        if (sub === nom("Image")) lista.push({ obj, pagina });
+        if (sub === nom("Image")) lista.push({ obj, ref, pagina });
         else if (sub === nom("Form") && prof < 10) recorrer(obj.dict.lookup(nom("Resources")), pagina, prof + 1);
       }
     };
     for (const i of cuales) recorrer(doc.getPage(i).node.Resources(), i, 0);
     const nombre = sinExt(a.f.name), cifras = String(a.total).length, hechas = [];
     let saltadas = 0, noSe = 0, porPagina = 0, anterior = -1;
-    for (const [k, x] of lista.entries()) {
-      if (k % 10 === 0) { aviso("avisoSI", `Imagen ${k + 1} de ${lista.length}…`); await pintar(); }
-      const d = x.obj.dict, num = (s) => d.lookup(nom(s))?.asNumber?.() ?? 0, w = num("Width"), h = num("Height");
-      if (chicas && (Math.min(w, h) < 32 || w * h < 6000)) { saltadas++; continue; }
-      porPagina = x.pagina === anterior ? porPagina + 1 : 1; anterior = x.pagina;
-      const base1 = `${nombre} - pág ${String(x.pagina + 1).padStart(cifras, "0")} - ${porPagina}`;
-      let filtro = d.lookup(nom("Filter"));
-      if (filtro instanceof L.PDFArray) filtro = filtro.size() === 1 ? filtro.lookup(0) : null;
-      const sinTransparencia = !d.lookup(nom("SMask")) && !(d.lookup(nom("Mask"))?.dict);
-      try {
-        if ((filtro === nom("DCTDecode") || filtro === nom("DCT")) && sinTransparencia) {
-          hechas.push({ nombre: base1 + ".jpg", bytes: x.obj.contents, tipo: "image/jpeg", px: pxTxt(w, h) });
-          continue;
-        }
-        if (filtro === nom("JPXDecode") && sinTransparencia) {
-          hechas.push({ nombre: base1 + ".jp2", bytes: x.obj.contents, tipo: "image/jp2", px: pxTxt(w, h) });
-          continue;
-        }
-        const r = await pixelesDe(L, x.obj);
-        if (!r) { noSe++; porPagina--; continue; }
-        const c = lienzoNuevo(r.w, r.h);
-        c.getContext("2d").putImageData(new ImageData(r.px, r.w, r.h), 0, 0);
-        hechas.push({ nombre: base1 + ".png", bytes: await guardarImagen(c, "png"), tipo: "image/png", px: pxTxt(r.w, r.h) });
-        c.width = 0;
-      } catch (e) { console.warn("Imagen que no se pudo sacar", e); noSe++; porPagina--; }
-    }
+    let respaldo, pdfMu;
+    try {
+      for (const [k, x] of lista.entries()) {
+        if (k % 10 === 0) { aviso("avisoSI", `Imagen ${k + 1} de ${lista.length}…`); await pintar(); }
+        const d = x.obj.dict, num = (s) => d.lookup(nom(s))?.asNumber?.() ?? 0, w = num("Width"), h = num("Height");
+        if (chicas && (Math.min(w, h) < 32 || w * h < 6000)) { saltadas++; continue; }
+        porPagina = x.pagina === anterior ? porPagina + 1 : 1; anterior = x.pagina;
+        const base1 = `${nombre} - pág ${String(x.pagina + 1).padStart(cifras, "0")} - ${porPagina}`;
+        let filtro = d.lookup(nom("Filter"));
+        if (filtro instanceof L.PDFArray) filtro = filtro.size() === 1 ? filtro.lookup(0) : null;
+        const sinTransparencia = !d.lookup(nom("SMask")) && !(d.lookup(nom("Mask"))?.dict);
+        try {
+          if ((filtro === nom("DCTDecode") || filtro === nom("DCT")) && sinTransparencia) {
+            hechas.push({ nombre: base1 + ".jpg", bytes: x.obj.contents, tipo: "image/jpeg", px: pxTxt(w, h) });
+            continue;
+          }
+          if (filtro === nom("JPXDecode") && sinTransparencia) {
+            hechas.push({ nombre: base1 + ".jp2", bytes: x.obj.contents, tipo: "image/jp2", px: pxTxt(w, h) });
+            continue;
+          }
+          let png;
+          try {
+            const r = await pixelesDe(L, x.obj);
+            if (r) {
+              const c = lienzoNuevo(r.w, r.h);
+              try {
+                c.getContext("2d").putImageData(new ImageData(r.px, r.w, r.h), 0, 0);
+                png = { bytes: await guardarImagen(c, "png"), w: r.w, h: r.h };
+              } finally { c.width = 0; }
+            }
+          } catch (e) { console.warn("Falló la decodificación local de la imagen", e); }
+          if (!png && x.ref instanceof L.PDFRef) {
+            const { imagenConMuPdf, pdf } = await (respaldo ||= (async () => {
+              const mu = await muPdfListo();
+              pdfMu = mu.abrirConMuPdf(await a.f.arrayBuffer());
+              return { imagenConMuPdf: mu.imagenConMuPdf, pdf: pdfMu };
+            })());
+            png = imagenConMuPdf(pdf, x.ref.objectNumber);
+          }
+          if (!png) { noSe++; porPagina--; continue; }
+          hechas.push({ nombre: base1 + ".png", bytes: png.bytes, tipo: "image/png", px: pxTxt(png.w, png.h) });
+        } catch (e) { console.warn("Imagen que no se pudo sacar", e); noSe++; porPagina--; }
+      }
+    } finally { pdfMu?.destroy(); }
     const notas = [];
     if (saltadas) notas.push(`${saltadas === 1 ? "Se saltó 1 imagen muy chica" : `Se saltaron ${saltadas} imágenes muy chicas`}.`);
-    if (noSe) notas.push(`${noSe === 1 ? "1 imagen está" : noSe + " imágenes están"} en un formato que aquí no se sabe leer (típico de escaneos en blanco y negro); para esas usa «PDF a imágenes».`);
+    if (noSe) notas.push(`${noSe === 1 ? "1 imagen está" : noSe + " imágenes están"} en un formato que no se pudo decodificar. Para esas usa «PDF a imágenes».`);
     if (!hechas.length) throw new Error((lista.length ? "No se pudo sacar ninguna imagen. " : "Ese PDF (o esas páginas) no trae imágenes. ") + notas.join(" "));
     if (hechas.length <= 12) for (const h of [...hechas].reverse()) filaDescarga($("salidaSI"), h.bytes, h.nombre, h.px, h.tipo);
     if (hechas.length > 1) filaDescarga($("salidaSI"), zipSimple(hechas), `${nombre} (imágenes sacadas).zip`, `${hechas.length} imágenes`, "application/zip", hechas);

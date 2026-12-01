@@ -37,6 +37,13 @@ Ya hecho: 24 herramientas, una página por herramienta para Google (generar.py),
 24. Traducir PDF a Word y texto · 25. Resumir PDF a Markdown (IA integrada de Chrome o Cloudflare Workers AI con aviso)
 26. Contra abuso con Turnstile, pase de una hora, límites por IP y topes diarios sin escrituras de KV
 
+## Fase 5b — Sin depender de Cloudflare (acordado 2026-12-01)
+HTML a PDF sigue con Cloudflare. Traducir, Resumir y Pedir firmas en este orden de respaldo: 1) en el dispositivo sin internet → 2) Space propio en Hugging Face → 3) Cloudflare.
+34. Traducir sin internet (Opus-MT con transformers.js, modelos en caché)
+35. Resumir sin internet: resumen extractivo (sin modelo); opcional modelo chico en el navegador
+36. Pedir firmas por archivo cifrado (WhatsApp/correo), sin servidor
+37. Space de Hugging Face: traducir (NLLB/Opus-MT) y luego resumir, como respaldo antes de Cloudflare
+
 ## Fase 6 — Lanzamiento
 27. Ícono con navaja (PNG 192/512 para Play Store) · 28. Página de privacidad y contacto
 29. Inglés · 30. Dominio navajapdf.me (lo saca el usuario con GitHub Student Pack)
@@ -44,3 +51,62 @@ Ya hecho: 24 herramientas, una página por herramienta para Google (generar.py),
 33. Play Store: TWA con PWABuilder, cuenta 25 USD, prueba cerrada 12 personas × 14 días, assetlinks.json
 
 Pendiente del usuario: probar en el celular Firmar, Editar, OCR y Proteger.
+
+## Repos de GitHub para mejorar Navaja (verificados con la API de GitHub el 2026-12-01)
+Licencia · estrellas · último cambio. Revisar peso y API antes de usar.
+- mozilla/translations — MPL-2.0 · 384 · 2026-11 — traductor sin internet de Firefox (Bergamot), modelos chicos → 34
+- huggingface/transformers.js — Apache-2.0 · 16k · 2026-12 — modelos de IA en el navegador (traducir, resumir) → 34/35
+- ngxson/wllama — MIT · 1.4k · 2026-11 — llama.cpp en WASM, sin GPU → 35
+- mlc-ai/web-llm — Apache-2.0 · 19k · 2026-11 — LLM en el navegador con WebGPU → 35
+- scribeocr/scribe.js — AGPL-3.0 · 328 · 2026-12 — OCR sobre Tesseract con mejor capa de texto → pendiente 20
+- puffinsoft/jscanify — MIT · 1.8k · 2026-07 — detectar hoja, enderezar perspectiva → Escanear / OCR
+- ArtifexSoftware/mupdf.js — AGPL-3.0 · 614 · 2026-07 — MuPDF: reparar, tapar de verdad, extraer texto/imágenes → 18a, 15
+- mozilla/pdf.js — Apache-2.0 · 54k — ya en uso; decodificadores JBIG2/CCITT → 18c
+- cantoo-scribe/pdf-lib — MIT · 366 · 2026-11 — fork mantenido de pdf-lib (el original no cambia desde 2024)
+- GoogleChromeLabs/comlink — Apache-2.0 · 13k · 2026-11 — Web Workers fáciles → 17
+- embedpdf/embed-pdf-viewer — Apache-2.0 parcial (revisar) · 4.7k · 2026-12 — PDFium en WASM, visor/miniaturas rápidas → 17
+- jamsinclair/jSquash — Apache-2.0 · 752 · 2026-01 — MozJPEG, OxiPNG, WebP, AVIF → Comprimir imagen/PDF
+- vbuch/node-signpdf — MIT · 944 · 2026-11 — firma digital con certificado (e.firma) → Firmar
+- ArtifexSoftware/pdf2docx — MIT · 3.5k · 2026-05 — PDF a Word en Python (vía Pyodide) → PDF a Word
+- pyodide/pyodide — MPL-2.0 · 15k · 2026-12 — Python en el navegador
+- dolanmiu/docx — MIT · 6k · 2026-11 — ya en uso para crear .docx
+- docling-project/docling — MIT · 71k · 2026-12 — PDF a Markdown/estructura con IA (servidor/Space)
+- datalab-to/marker — Apache-2.0 (pesos con restricciones) · 41k — PDF a Markdown de alta calidad (servidor/Space)
+- vladmandic/human — MIT · 3.4k · 2025-12 — detección de caras alterna → Difuminar caras
+- thekevinscott/UpscalerJS — MIT · 906 · 2026-12 — ampliar fotos con IA → Mejorar foto
+- imgly/background-removal-js — AGPL-3.0 · 7.4k · 2025-07 — quitar fondo (alternativa a MODNet)
+- vslavik/diff-pdf — GPL-2.0 · 4.4k · 2026-11 — idea de comparación visual → Comparar PDF
+- gitbrent/PptxGenJS — MIT · 6.4k — crear .pptx → PDF a PowerPoint
+- mixmark-io/turndown — MIT · 11.5k — HTML a Markdown → PDF a Markdown
+- MikeKovarik/exifr — MIT · 1.3k · 2024 (sin cambios) — leer EXIF/GPS → quitar metadatos de fotos
+- jimmywarting/StreamSaver.js — MIT · 4.4k — guardar archivos enormes sin llenar la memoria
+- Stirling-Tools/Stirling-PDF — MIT + partes de pago · 98k — referencia de funciones (servidor Java)
+- py-pdf/sample-files — CC-BY-SA-4.0 · 91 · 2026-11 — PDFs de prueba → pendiente 15
+- qpdf/qpdf — Apache-2.0 · 5.6k — ya en uso; recompilar con excepciones → 18a
+
+### Orden de pruebas (solo los que mejoran herramientas existentes; de mayor a menor mejora)
+1. mupdf.js — Reparar, Editar (tapar de verdad), Sacar imágenes (incl. JBIG2/CCITT), extracción de texto para PDF a Word/Markdown/Traducir
+2. scribe.js + jscanify — OCR, Leer texto, Escanear documento
+3. mozilla/translations — Traducir PDF sin internet
+4. comlink — velocidad y botón cancelar en todas las herramientas pesadas
+5. jSquash — Comprimir imagen y Comprimir PDF
+6. wllama — Resumir PDF sin internet
+7. pdf2docx + Pyodide — PDF a Word (pesado; probar si vale la descarga)
+8. background-removal-js — Quitar fondo (comparar contra MODNet)
+9. cantoo pdf-lib — menos errores en Unir/Dividir/Organizar/Editar
+10. EmbedPDF — miniaturas y vistas más rápidas
+11. UpscalerJS — Mejorar foto (comparar contra Real-ESRGAN)
+12. human — Difuminar caras (comparar contra YuNet)
+13. PptxGenJS / turndown — PDF a PowerPoint / Markdown, si lo actual se queda corto
+14. StreamSaver — guardar archivos enormes en el celular
+Banco de pruebas para todas: py-pdf/sample-files + los archivos reales del pendiente 15.
+
+### Para después (también se pueden integrar; herramientas nuevas, servidor o respaldo)
+1. node-signpdf — Firmar con certificado (e.firma): firma digital válida, no solo dibujo (herramienta nueva o modo nuevo de Firmar)
+2. docling — PDF a Word/Markdown con IA en el Space de Hugging Face (respaldo de mejor calidad)
+3. marker — igual que docling; comparar ambos en el Space (pesos con restricciones comerciales: revisar)
+4. exifr — herramienta nueva «Quitar datos ocultos de fotos» (GPS, cámara, fecha)
+5. web-llm — Resumir más rápido en equipos con WebGPU (complemento de wllama)
+6. qpdf con excepciones — solo si MuPDF.js no repara lo suficiente
+7. decodificadores JBIG2/CCITT de pdf.js — solo si MuPDF.js no saca bien esas imágenes
+8. diff-pdf — idea para una vista de diferencias en Comparar PDF
