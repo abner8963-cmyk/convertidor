@@ -353,7 +353,7 @@ PAGINAS += [
      "Traduce el texto de un PDF y descárgalo como Word editable y texto.",
      ["Elige un PDF con texto y selecciona los idiomas.", "Presiona Traducir y espera a que se procesen los párrafos.",
       "Descarga el archivo Word o el texto."],
-     [("¿Qué se manda al servidor?", "Si la IA de tu navegador está disponible, el texto se procesa en tu equipo. Si usas Cloudflare Workers AI, solo se envía el texto extraído y los idiomas. Navaja PDF no guarda el texto en el servidor."),
+     [("¿Qué se manda al servidor?", "Primero intentamos traducir en tu equipo, con Chrome o con el motor de Firefox. Los modelos de Firefox se descargan la primera vez que los necesitas. Si autorizas usar Cloudflare Workers AI, se envían el texto extraído y los idiomas. Navaja PDF no guarda el texto en el servidor."),
       ("¿Puedo traducir un escaneo?", "Primero abre el PDF en Reconocer texto (OCR).")]),
     ("resumir-pdf", "resumir-pdf", "Resumir PDF",
      "Saca un resumen con viñetas del texto de un PDF y guárdalo como Markdown.",

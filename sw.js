@@ -7,13 +7,14 @@
 //    si por algo faltan, aquí se arman igual.
 // 3. Guarda la página y sus scripts para que funcione sin internet.
 
-const VERSION = "34";
+const VERSION = "36";
 const CACHE_COMPARTIDO = "convertidor-compartido";
 const CACHE_APP = "convertidor-app-" + VERSION;
 const CACHE_LO = "convertidor-lo-2.7.2";          // cambia solo si cambia LibreOffice
 const CACHE_HEIC = "convertidor-heic-kvazaar-1";
 const ARCHIVOS_HEIC = new Set(["lib/libheif.js", "lib/libheif.wasm", "lib/heic-enc.mjs", "lib/heic-enc.wasm"]);
 const CACHE_MUPDF = "convertidor-mupdf-1.28.6";
+const CACHE_TRADUCIR = "convertidor-traducir-2"; // igual que en traducir/modelos.mjs
 const CACHE_FASE4 = "convertidor-fase4b-1";
 const CACHE_OCR = "convertidor-ocr-7.0.0";        // los recursos nuevos se guardan al primer uso
 const APP = ["./", "index.html", "app.js", "app.css", "manifest.webmanifest", "icono.svg", "icono-192.png", "icono-512.png", "partes.json",
@@ -29,7 +30,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     for (const nombre of await caches.keys()) {
-      if (nombre !== CACHE_APP && nombre !== CACHE_LO && nombre !== CACHE_OCR && nombre !== CACHE_COMPARTIDO && nombre !== CACHE_HEIC && nombre !== CACHE_FASE4 && nombre !== CACHE_MUPDF) await caches.delete(nombre);
+      if (nombre !== CACHE_APP && nombre !== CACHE_LO && nombre !== CACHE_OCR && nombre !== CACHE_COMPARTIDO && nombre !== CACHE_HEIC && nombre !== CACHE_FASE4 && nombre !== CACHE_MUPDF && nombre !== CACHE_TRADUCIR) await caches.delete(nombre);
     }
     await self.clients.claim();
   })());
@@ -165,6 +166,11 @@ self.addEventListener("fetch", (e) => {
   // Incluye los modelos de idioma, la fuente Unicode y fontkit.
   if (url.pathname.includes("/ocr/")) return e.respondWith(recursoBajoDemanda(e.request, CACHE_OCR));
   const ruta = url.pathname.slice(new URL(self.registration.scope).pathname.length);
+  // El cliente de traducción verifica y guarda los gzip bajo demanda.
+  if (ruta.startsWith("traducir/modelos/")) return;
+  if ((ruta.startsWith("lib/bergamot/") || ruta.startsWith("traducir/")) && e.request.method === "GET") {
+    return e.respondWith(recursoBajoDemanda(e.request, CACHE_TRADUCIR));
+  }
   const esMuPdf = ruta.startsWith("lib/mupdf/");
   const esFase4 = ruta.startsWith("lib/fase4/") && ruta !== "lib/fase4/worker.js";
   if ((esMuPdf || esFase4) && e.request.method === "GET") {

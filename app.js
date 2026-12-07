@@ -5872,7 +5872,7 @@ const API = ["localhost", "127.0.0.1"].includes(location.hostname)
 const privacidadNube = {
   "html-a-pdf": "Se envían la dirección o el contenido de tu archivo HTML y las opciones a Cloudflare Browser Rendering. Si pegas una dirección, Cloudflare consulta esa página pública. Navaja PDF no guarda la entrada ni el PDF después de la conversión.",
   "pedir-firmas-pdf": "En Cloudflare se guardan el PDF, su nombre y el mensaje cifrados durante un máximo de 7 días. La clave solo va en el enlace. Puedes borrar la solicitud antes.",
-  "traducir-pdf": "Se envían a Cloudflare Workers AI el texto extraído del PDF y los idiomas para traducirlo. Navaja PDF no guarda el texto después de procesarlo.",
+  "traducir-pdf": "Primero intentamos traducir en tu equipo. Si autorizas usar Cloudflare Workers AI, se envían el texto extraído del PDF y los idiomas. Navaja PDF no guarda el texto después de procesarlo.",
   "resumir-pdf": "Se envían a Cloudflare Workers AI el texto extraído del PDF, el idioma y la extensión del resumen. Navaja PDF no guarda el texto después de procesarlo.",
 };
 const aceptadasNube = new Set();
@@ -6496,6 +6496,7 @@ async function leerParaIa(archivo, tarea) {
 }
 
 const MOTOR_LOCAL = "IA de tu navegador, no salió de tu equipo";
+const MOTOR_BERGAMOT = "Traductor de Firefox en tu equipo, el texto no salió de tu equipo";
 const MOTOR_SERVIDOR = "Cloudflare Workers AI";
 function elegirMotor(tarea, motor) { $("motor" + tarea.clave).textContent = motor; }
 
@@ -6505,11 +6506,21 @@ async function traducirNube(paginas, bloques, tarea) {
   const trozos = bloques.flatMap((b) => b.trozos).filter((t) => t.t.trim());
   const partes = trozos.flatMap((trozo) => partirTextoNube(trozo.t, 900).map((texto) => ({ trozo, texto })));
   const muestra = partes.slice(0, 20).map(({ texto }) => texto).join("\n").slice(0, 2500);
-  let traducciones;
-  if (globalThis.Translator) {
+  let traducciones, detectado;
+  if (de === "detectar" && globalThis.LanguageDetector) {
+    try { detectado = await detectarLocal(muestra, tarea); }
+    catch (e) { if (e.name === "AbortError") throw e; }
+  }
+  let origen = de === "detectar" ? detectado : de;
+  if (!origen) {
+    try {
+      const { detectarPorPalabras } = await import("./traducir/cliente.mjs");
+      origen = detectarPorPalabras(muestra);
+    } catch { /* sigue disponible la detección de la nube */ }
+  }
+  if (globalThis.Translator && origen) {
     let traductor;
     try {
-      const origen = de === "detectar" ? await detectarLocal(muestra, tarea) : de;
       if (origen === a) traducciones = partes.map(({ texto }) => texto);
       else if (origen) traductor = await sesionLocal(globalThis.Translator, { sourceLanguage: origen, targetLanguage: a }, tarea);
       if (traductor) {
@@ -6528,7 +6539,39 @@ async function traducirNube(paginas, bloques, tarea) {
       traductor?.destroy?.();
     }
   }
+  if (!traducciones && origen) {
+    try {
+      signal.throwIfAborted();
+      if (origen === a) {
+        traducciones = partes.map(({ texto }) => texto);
+        elegirMotor(tarea, "El texto ya está en el idioma de destino y quedó en tu equipo");
+      } else {
+        const { rutaBergamot, prepararModelos, traducirEnWorker } = await import("./traducir/cliente.mjs");
+        const pares = rutaBergamot(origen, a);
+        const modelos = pares && await prepararModelos(pares, signal, async (bytes) => {
+          if (!navigator.onLine) return false;
+          const peso = (bytes / 1e6).toFixed(2);
+          if (!await preguntarNube("Descarga del modelo de Firefox",
+            `Se descargarán ${peso} MB para traducir en tu equipo. Después podrás usar estos modelos sin internet.`,
+            "Descargar modelos", undefined, signal)) {
+            throw new DOMException("Operación cancelada.", "AbortError");
+          }
+          return true;
+        }, (hechas, total) => tarea.avance(hechas, total, "Descargando modelos de Firefox",
+          `${(hechas / 1e6).toFixed(2)} de ${(total / 1e6).toFixed(2)} MB`));
+        if (modelos) {
+          traducciones = await traducirEnWorker(modelos, partes.map(({ texto }) => texto), signal,
+            (hechas, total) => tarea.avance(hechas, total, "Traduciendo con el motor de Firefox"));
+          elegirMotor(tarea, MOTOR_BERGAMOT);
+        }
+      }
+    } catch (e) {
+      signal.throwIfAborted();
+      if (e.name === "AbortError") throw e;
+    }
+  }
   if (!traducciones) {
+    signal.throwIfAborted();
     traducciones = [];
     const lotes = lotesNube(partes.map(({ texto }) => texto), 20_000, 40);
     let origen = de;
@@ -6647,9 +6690,9 @@ function prepararVistaIa(clave, ejecutar) {
     const tarea = {
       clave, archivo, signal: control.signal, de: $("idiomaOrigen").value, a: $("idiomaDestino").value,
       idioma: $("idiomaResumen").value, largo: $("largoResumen").value,
-      avance(hechas, total, mensaje) {
+      avance(hechas, total, mensaje, detalle = `${hechas + 1} de ${total}`) {
         barra.value = hechas / total;
-        aviso("aviso" + clave, `${mensaje}… ${hechas + 1} de ${total}`);
+        aviso("aviso" + clave, `${mensaje}… ${detalle}`);
       },
     };
     boton.disabled = true;

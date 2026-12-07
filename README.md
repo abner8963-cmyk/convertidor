@@ -185,6 +185,24 @@ ONNX Runtime se comparte entre las herramientas de imagen que usan el mismo moto
 
 Quitar fondo y Difuminar caras admiten imágenes de hasta 20 megapíxeles y 8192 px por lado.
 
+## Traducir PDF sin internet
+
+Navaja PDF intenta primero el Translator de Chrome. Luego usa en un Web Worker el motor Bergamot
+de Firefox. Antes de descargar los modelos de Firefox, muestra cuánto falta bajar. Los modelos
+descargados quedan en Cache Storage para volver a usarlos sin conexión. Si los motores locales
+no pueden traducir, Cloudflare Workers AI queda disponible con el permiso habitual.
+
+| Componente | Versión o revisión | Licencia | Descarga |
+| --- | --- | --- | ---: |
+| [Bergamot WASM, cargador y worker](lib/bergamot/BUILD.md) | Firefox v0.6.0 | MPL-2.0 | 5.06 MB |
+| [Modelos Firefox base-memory](pruebas/traducir-bergamot.md) | Mozilla base-memory Release | MPL-2.0 | 25.37–26.51 MB por dirección |
+
+Hay traducción directa entre inglés y español, portugués, francés, alemán o italiano, en ambos
+sentidos. Entre dos idiomas distintos del inglés se usan dos modelos con inglés como paso
+intermedio. El sitio aloja los diez modelos en gzip (258.98 MB en total) y descarga
+solo los archivos que faltan para la traducción elegida. Los tamaños son decimales.
+El resultado se descarga en Word y texto.
+
 ## Seguir con otra herramienta
 
 Usa «Seguir con…» junto a «Descargar» para cargar el PDF o la imagen en otra herramienta de Navaja PDF.
@@ -258,7 +276,8 @@ y se reinician a medianoche UTC. Las escrituras de KV se reservan para los archi
   estado, vencimiento y los hashes de los tokens. El dueño puede borrar la solicitud antes.
   El fragmento del enlace contiene la clave y solo se usa en el navegador. Los enlaces del dueño
   se guardan localmente para volver a abrirlos.
-- **Traducir y resumir.** Primero se intenta la IA integrada en el navegador. Con permiso,
+- **Traducir y resumir.** Primero se intenta la IA integrada en el navegador. Para traducir también
+  se intenta el motor de Firefox en el equipo. Con permiso,
   Cloudflare Workers AI recibe texto extraído y las opciones de idioma o extensión. Navaja PDF
   no persiste ese texto ni el resultado en el servidor. La pantalla identifica qué motor se usó.
 
