@@ -210,6 +210,7 @@
       <ul class="filas" id="listaUnir"></ul>
       <div class="acciones">
         <button id="botonUnir" disabled>Unir</button>
+        <button class="secundario" id="cancelarUnir" hidden>Cancelar</button>
         <button id="limpiarUnir" class="secundario" hidden>Quitar todos</button>
         <p class="aviso" id="avisoUnir" aria-live="polite"></p>
       </div>
@@ -239,8 +240,11 @@
         </fieldset>
         <div class="acciones">
           <button id="botonDividir">Dividir</button>
-          <p class="aviso" id="avisoDividir" aria-live="polite"></p>
         </div>
+      </div>
+      <div class="acciones">
+        <button class="secundario" id="cancelarDividir" hidden>Cancelar</button>
+        <p class="aviso" id="avisoDividir" aria-live="polite"></p>
       </div>
       <ul class="filas" id="salidaDividir"></ul>
     </section>
@@ -259,6 +263,7 @@
       <ul class="paginas" id="paginasOrg"></ul>
       <div class="acciones">
         <button id="guardarOrg" disabled>Guardar PDF</button>
+        <button class="secundario" id="cancelarOrg" hidden>Cancelar</button>
         <button id="girarTodasOrg" class="secundario" hidden>Girar todas</button>
         <button id="blancaOrg" class="secundario">Agregar hoja en blanco</button>
         <button id="limpiarOrg" class="secundario" hidden>Empezar de nuevo</button>
@@ -416,6 +421,7 @@
       </fieldset>
       <div class="acciones">
         <button id="botonComp" disabled>Comprimir</button>
+        <button class="secundario" id="cancelarComp" hidden>Cancelar</button>
         <button id="limpiarComp" class="secundario" hidden>Quitar todos</button>
         <p class="aviso" id="avisoComp" aria-live="polite"></p>
       </div>
@@ -470,8 +476,11 @@
         <p class="aviso" style="margin-top:6px">Para saltarte la portada escribe «2-» en las páginas.</p>
         <div class="acciones">
           <button id="botonNum">Poner números</button>
-          <p class="aviso" id="avisoNum" aria-live="polite"></p>
         </div>
+      </div>
+      <div class="acciones">
+        <button class="secundario" id="cancelarNum" hidden>Cancelar</button>
+        <p class="aviso" id="avisoNum" aria-live="polite"></p>
       </div>
       <ul class="filas" id="salidaNum"></ul>
       <div class="previa" id="previaNum" hidden><canvas></canvas><small></small></div>
@@ -559,8 +568,11 @@
         </div>
         <div class="acciones">
           <button id="botonMarca">Poner marca</button>
-          <p class="aviso" id="avisoMarca" aria-live="polite"></p>
         </div>
+      </div>
+      <div class="acciones">
+        <button class="secundario" id="cancelarMarca" hidden>Cancelar</button>
+        <p class="aviso" id="avisoMarca" aria-live="polite"></p>
       </div>
       <ul class="filas" id="salidaMarca"></ul>
       <div class="previa" id="previaMarca" hidden><canvas></canvas><small></small></div>
@@ -1107,6 +1119,7 @@
       </fieldset>
       <div class="acciones">
         <button id="botonCI" disabled>Comprimir</button>
+        <button class="secundario" id="cancelarCI" hidden>Cancelar</button>
         <button id="limpiarCI" class="secundario" hidden>Quitar todas</button>
         <p class="aviso" id="avisoCI" aria-live="polite"></p>
       </div>
