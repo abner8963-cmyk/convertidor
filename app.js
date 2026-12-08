@@ -2,6 +2,7 @@ import { capaDeTexto, envolver, giroDe, tamVisible, necesitaFuenteOcr, incrustar
 import * as trabajos from "./lib/trabajos.mjs";
 import { abrirImagen, centroEn, colocar, crc32, escalar, esHeic, formatoDe, guardarImagen, lienzoNuevo, medirTexto,
   MIME, mismoFormato, orientacionJpeg, porTubo, pxTxt, sinExif, sinExtImg, sinPredictor, tamTxt, transformar, zipSimple } from "./lib/trabajos.mjs";
+import { lineasWord, separarTablasWord } from "./lib/tablas-word.mjs";
 import { abrirTrabajo } from "./lib/trabajos-cliente.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -3996,11 +3997,11 @@ function estiloDeFuente(fuente, estilos) {
   return { familia, negrita, cursiva };
 }
 const mediana = (xs) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
-// Una página → { bloques: [ párrafo | imagen ], sinTexto }  (medidas en puntos, desde arriba a la izquierda)
-async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => false, cargarFuentes = true, conservarLineas = false) {
+// Una página → { bloques: [ párrafo | imagen | tabla ], sinTexto }  (medidas en puntos, desde arriba a la izquierda)
+async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => false, cargarFuentes = true, conservarLineas = false, conTablas = false) {
   const v = pagina.getViewport({ scale: 1 }), W = v.width, H = v.height;
   // El resumen por frases solo necesita el texto y su posición.
-  const ops = conImagenes || cargarFuentes ? await pagina.getOperatorList() : null;
+  const ops = conImagenes || cargarFuentes || conTablas ? await pagina.getOperatorList() : null;
   const tc = await pagina.getTextContent();
   const fuenteDe = new Map();
   const estiloDe = (id) => {
@@ -4017,12 +4018,13 @@ async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => 
     if (!(size > 0.5) || Math.abs(m[1]) > size * 0.1 || m[0] <= 0) continue;     // texto girado o vertical: se omite
     const x = m[4], base = m[5], ancho = it.width, e = estiloDe(it.fontName);
     const nuevo = !r || r.fin || Math.abs(base - r.base) > Math.max(size, r.size) * 0.45 || x < r.x1 - Math.max(size, r.size) * 1.2;
-    if (nuevo) { r = { x0: x, x1: x, base, size, trozos: [], fin: false }; renglones.push(r); }
+    if (nuevo) { r = { x0: x, x1: x, base, size, trozos: [], fin: false }; if (conTablas) r.posiciones = []; renglones.push(r); }
     let texto = it.str.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "");
     const hueco = x - r.x1;
     if (r.trozos.length && hueco > size * 0.18 && !/\s$/.test(r.trozos[r.trozos.length - 1].t) && !/^\s/.test(texto))
       texto = (hueco > size * 3 ? "\t" : " ") + texto;
     const ult = r.trozos[r.trozos.length - 1], tam = Math.round(size * 2) / 2;
+    if (conTablas) r.posiciones.push({ t: texto, textoPDF: it.str, ...e, size: tam, base, x0: x, x1: x + ancho * pagina.userUnit });
     if (ult && ult.familia === e.familia && ult.negrita === e.negrita && ult.cursiva === e.cursiva && ult.size === tam) ult.t += texto;
     else r.trozos.push({ t: texto, ...e, size: tam });
     r.x1 = Math.max(r.x1, x + ancho);
@@ -4030,7 +4032,10 @@ async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => 
     if (it.hasEOL) r.fin = true;
   }
   const conTexto = renglones.filter((x) => x.trozos.some((t) => t.t.trim()));
-  const llenos = conTexto.filter((x) => !omitirRenglon(x));
+  const admitidos = conTexto.filter((x) => !omitirRenglon(x));
+  const { tablas, fuera: llenos } = conTablas
+    ? separarTablasWord(lineasWord(pdfjs, ops, v.transform), admitidos)
+    : { tablas: [], fuera: admitidos };
   // Tamaño de letra del cuerpo (el más común, pesado por letras) y espacio normal entre renglones
   const porTam = new Map();
   for (const x of conTexto) for (const t of x.trozos) porTam.set(t.size, (porTam.get(t.size) || 0) + t.t.length);
@@ -4038,7 +4043,8 @@ async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => 
   const saltos = [];
   for (let k = 1; k < llenos.length; k++) { const d = llenos[k].base - llenos[k - 1].base; if (d > 0 && Math.abs(llenos[k].size - llenos[k - 1].size) < 1) saltos.push(d / llenos[k].size); }
   const interlinea = Math.min(2.2, Math.max(1, mediana(saltos) || 1.2));
-  const izq = Math.min(...llenos.map((x) => x.x0), W), der = Math.max(...llenos.map((x) => x.x1), 0);
+  const izq = Math.min(...llenos.map((x) => x.x0), ...tablas.map((t) => t.x0), W);
+  const der = Math.max(...llenos.map((x) => x.x1), ...tablas.map((t) => t.x1), 0);
   // 2. renglones → párrafos
   const VINETA = /^\s*([a-zA-Z0-9]{1,3}[).]|[•·▪●○■◦\-–—*➢►✓])\s/;
   const textoDe = (x) => x.trozos.map((t) => t.t).join("");
@@ -4047,6 +4053,7 @@ async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => 
   let p = null;
   for (const x of llenos) {
     const ant = p && p.renglones[p.renglones.length - 1];
+    const tablaAnterior = ant && tablas.findLast((t) => t.top >= ant.base && t.fondo <= x.base);
     let corta = !p;
     if (ant) {
       const d = x.base - ant.base, s = Math.max(x.size, ant.size);
@@ -4055,11 +4062,16 @@ async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => 
         || Math.abs(x.size - ant.size) > 1                                  // cambia el tamaño
         || (ant.x1 < der - s * 2.5 && /[.:!?»"”)]$/.test(textoAnt))          // el anterior acabó corto y con punto
         || (ant.x1 < der - s * 4 && todoNegrita(ant) !== todoNegrita(x))     // título corto en negrita y luego texto normal
+        || !!tablaAnterior
         || VINETA.test(textoDe(x))                                           // empieza una viñeta o un inciso
         || (x.x0 > ant.x0 + s * 1.2 && !primeroConVineta)                   // sangría al empezar (no la francesa de una lista)
         || (ant.x1 < der - s * 6 && x.x0 < ant.x0 - s * 4);                  // renglón corto y el nuevo empieza mucho más a la izquierda
     }
-    if (corta) { p = { renglones: [], x0: x.x0, x1: x.x1, top: x.base - x.size, hueco: ant ? x.base - ant.base : null }; parrafos.push(p); }
+    if (corta) {
+      const hueco = ant ? x.base - (tablaAnterior?.fondo ?? ant.base) : null;
+      p = { renglones: [], x0: x.x0, x1: x.x1, top: x.base - x.size, hueco };
+      parrafos.push(p);
+    }
     p.renglones.push(x);
     p.x0 = Math.min(p.x0, x.x0); p.x1 = Math.max(p.x1, x.x1);
   }
@@ -4093,7 +4105,7 @@ async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => 
       titulo, interlinea, renglones: rs.length, size: Math.max(...trozos.map((t) => t.size), 1) };
   });
   // 3. imágenes: dónde se pinta cada una (siguiendo los cambios de posición de la lista de operaciones)
-  const sinTexto = llenos.reduce((n, x) => n + x.trozos.reduce((m, t) => m + t.t.trim().length, 0), 0) < 20;
+  const sinTexto = admitidos.reduce((n, x) => n + x.trozos.reduce((m, t) => m + t.t.trim().length, 0), 0) < 20;
   if (conImagenes) {
     const O = pdfjs.OPS, pila = [];
     let ctm = v.transform.slice();
@@ -4130,17 +4142,52 @@ async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => 
       c.width = 0;
     }
   }
-  // Las imágenes van antes del primer párrafo que empieza más abajo que ellas
+  // Las imágenes y tablas van antes del primer párrafo que empieza más abajo.
   const final = bloques.filter((b) => b.tipo === "p");
-  for (const im of bloques.filter((b) => b.tipo === "img").sort((a, b) => a.top - b.top)) {
+  for (const im of [...bloques.filter((b) => b.tipo === "img"), ...tablas].sort((a, b) => a.top - b.top)) {
     const k = final.findIndex((b) => b.tipo === "p" && b.top > im.top);
     final.splice(k < 0 ? final.length : k, 0, im);
   }
-  return { bloques: final, sinTexto, W, H, izq: llenos.length ? izq : 72, der: llenos.length ? der : W - 72,
-    arriba: llenos.length ? Math.min(...llenos.map((x) => x.base - x.size)) : 72, abajo: llenos.length ? Math.max(...llenos.map((x) => x.base)) : H - 72 };
+  const contenido = llenos.length || tablas.length;
+  return { bloques: final, sinTexto, W, H, izq: contenido ? izq : 72, der: contenido ? der : W - 72,
+    arriba: contenido ? Math.min(...llenos.map((x) => x.base - x.size), ...tablas.map((t) => t.top)) : 72,
+    abajo: contenido ? Math.max(...llenos.map((x) => x.base), ...tablas.map((t) => t.fondo)) : H - 72 };
 }
 const xml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const tw = (pt) => Math.round(pt * 20);           // puntos → veinteavos de punto (medida de Word)
+function runsWord(trozos) {
+  let runs = "";
+  for (const t of trozos) {
+    if (!t.t) continue;
+    const rpr = `<w:rPr><w:rFonts w:ascii="${xml(t.familia)}" w:hAnsi="${xml(t.familia)}" w:cs="${xml(t.familia)}"/>${t.negrita ? "<w:b/>" : ""}${t.cursiva ? "<w:i/>" : ""}<w:sz w:val="${Math.round(t.size * 2)}"/><w:szCs w:val="${Math.round(t.size * 2)}"/></w:rPr>`;
+    runs += t.t.split("\t").map((s, i) => (i ? `<w:r>${rpr}<w:tab/></w:r>` : "") + (s ? `<w:r>${rpr}<w:t xml:space="preserve">${xml(s)}</w:t></w:r>` : "")).join("");
+  }
+  return runs;
+}
+function tablaXmlWord(tabla, anchoTexto, sangria) {
+  const ancho = tabla.anchos.reduce((a, b) => a + b, 0);
+  const escala = Math.min(1, anchoTexto / ancho);
+  const cortes = [0];
+  let suma = 0;
+  for (const pt of tabla.anchos) { suma += pt; cortes.push(tw(suma * escala)); }
+  const anchoFinal = cortes.at(-1), ind = Math.max(0, Math.min(tw(sangria), tw(anchoTexto) - anchoFinal));
+  const bordes = ["top", "left", "bottom", "right", "insideH", "insideV"]
+    .map((lado) => `<w:${lado} w:val="single" w:sz="4"/>`).join("");
+  const grid = tabla.anchos.map((_, c) => `<w:gridCol w:w="${cortes[c + 1] - cortes[c]}"/>`).join("");
+  const filas = tabla.filas.map((fila) => {
+    const celdas = fila.celdas.map(({ c, span, vmerge, alin, parrafos }) => {
+      const anchoCelda = cortes[c + span] - cortes[c];
+      const gridSpan = span > 1 ? `<w:gridSpan w:val="${span}"/>` : "";
+      const merge = vmerge ? `<w:vMerge w:val="${vmerge}"/>` : "";
+      const jc = alin ? `<w:pPr><w:jc w:val="${alin}"/></w:pPr>` : "";
+      const ps = parrafos.map((trozos) => `<w:p>${jc}${runsWord(trozos)}</w:p>`).join("") || "<w:p/>";
+      return `<w:tc><w:tcPr><w:tcW w:w="${anchoCelda}" w:type="dxa"/>${gridSpan}${merge}</w:tcPr>${ps}</w:tc>`;
+    }).join("");
+    return `<w:tr><w:trPr><w:trHeight w:val="${tw(fila.alto)}" w:hRule="atLeast"/></w:trPr>${celdas}</w:tr>`;
+  }).join("");
+  return `<w:tbl><w:tblPr><w:tblW w:w="${anchoFinal}" w:type="dxa"/><w:tblInd w:w="${ind}" w:type="dxa"/>`
+    + `<w:tblBorders>${bordes}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${filas}</w:tbl>`;
+}
 function docxDe(paginas, saltos) {
   const media = [];
   let cuerpoXml = "", nImg = 0;
@@ -4151,6 +4198,14 @@ function docxDe(paginas, saltos) {
   paginas.forEach((pg, k) => {
     pg.bloques.forEach((b, j) => {
       const nueva = saltos && k > 0 && j === 0;
+      if (b.tipo === "tabla") {
+        if (nueva || cuerpoXml.endsWith("</w:tbl>")) {
+          const salto = nueva ? "<w:pageBreakBefore/>" : "";
+          cuerpoXml += `<w:p><w:pPr>${salto}<w:spacing w:line="20" w:lineRule="exact"/></w:pPr></w:p>`;
+        }
+        cuerpoXml += tablaXmlWord(b, Math.max(1, anchoTexto), b.x0 - margenIzq);
+        return;
+      }
       if (b.tipo === "img") {
         nImg++;
         media.push({ nombre: `imagen${nImg}.jpg`, bytes: b.bytes });
@@ -4170,15 +4225,10 @@ function docxDe(paginas, saltos) {
       const sangria = Math.min(b.sangria, anchoTexto * 0.6), primera = Math.max(-sangria, Math.min(b.primera, anchoTexto * 0.4));
       if (sangria > 3 || Math.abs(primera) > 3) ppr += `<w:ind w:left="${tw(sangria)}"${primera > 3 ? ` w:firstLine="${tw(primera)}"` : primera < -3 ? ` w:hanging="${tw(-primera)}"` : ""}/>`;
       if (b.alin) ppr += `<w:jc w:val="${b.alin}"/>`;
-      let runs = "";
-      for (const t of b.trozos) {
-        if (!t.t) continue;
-        const rpr = `<w:rPr><w:rFonts w:ascii="${xml(t.familia)}" w:hAnsi="${xml(t.familia)}" w:cs="${xml(t.familia)}"/>${t.negrita ? "<w:b/>" : ""}${t.cursiva ? "<w:i/>" : ""}<w:sz w:val="${Math.round(t.size * 2)}"/><w:szCs w:val="${Math.round(t.size * 2)}"/></w:rPr>`;
-        runs += t.t.split("\t").map((s, i) => (i ? `<w:r>${rpr}<w:tab/></w:r>` : "") + (s ? `<w:r>${rpr}<w:t xml:space="preserve">${xml(s)}</w:t></w:r>` : "")).join("");
-      }
-      cuerpoXml += `<w:p><w:pPr>${ppr}</w:pPr>${runs}</w:p>`;
+      cuerpoXml += `<w:p><w:pPr>${ppr}</w:pPr>${runsWord(b.trozos)}</w:p>`;
     });
   });
+  if (cuerpoXml.endsWith("</w:tbl>")) cuerpoXml += "<w:p/>";
   const sect = `<w:sectPr><w:pgSz w:w="${tw(p0.W)}" w:h="${tw(p0.H)}"${p0.W > p0.H ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(margenArr)}" w:right="${tw(margenDer)}" w:bottom="${tw(margenAba)}" w:left="${tw(margenIzq)}" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>`;
   const documento = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${cuerpoXml}${sect}</w:body></w:document>`;
   const estilos = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">`
@@ -4217,7 +4267,7 @@ $("botonPW").onclick = async () => {
     for (const [k, i] of cuales.entries()) {
       aviso("avisoPW", `Leyendo la página ${k + 1} de ${cuales.length}…`);
       await pintar();
-      const pg = await leerPaginaWord(pdfjs, await a.vista.getPage(i + 1), $("imagenesPW").checked);
+      const pg = await leerPaginaWord(pdfjs, await a.vista.getPage(i + 1), $("imagenesPW").checked, undefined, true, false, true);
       if (pg.sinTexto) escaneadas++;
       paginas.push(pg);
     }
