@@ -356,11 +356,12 @@ PAGINAS += [
      [("¿Qué se manda al servidor?", "Primero intentamos traducir en tu equipo, con Chrome o con el motor de Firefox. Los modelos de Firefox se descargan la primera vez que los necesitas. Si autorizas usar Cloudflare Workers AI, se envían el texto extraído y los idiomas. Navaja PDF no guarda el texto en el servidor."),
       ("¿Puedo traducir un escaneo?", "Primero abre el PDF en Reconocer texto (OCR).")]),
     ("resumir-pdf", "resumir-pdf", "Resumir PDF",
-     "Saca un resumen con viñetas del texto de un PDF y guárdalo como Markdown.",
-     ["Elige un PDF con texto.", "Selecciona la extensión y el idioma del resumen.",
+     "Extrae las frases importantes de un PDF sin internet o redacta un resumen con IA. Guarda las viñetas como Markdown.",
+     ["Elige un PDF con texto.", "Selecciona cómo resumir, la extensión y el idioma del resumen.",
       "Lee, copia o descarga el resumen."],
-     [("¿Qué se manda al servidor?", "Si la IA de tu navegador está disponible, el texto se procesa en tu equipo. Si usas Cloudflare Workers AI, se envían el texto extraído, el idioma y la extensión. Navaja PDF no guarda el texto en el servidor."),
-      ("¿Qué pasa si el PDF es largo?", "La herramienta resume el texto por partes y reúne los resúmenes.")]),
+     [("¿Qué se manda al servidor?", "Frases importantes selecciona el texto en tu equipo. Si eliges Con IA, se intenta primero el resumen de Chrome. Con tu permiso, Cloudflare Workers AI recibe el texto extraído, el idioma y la extensión. Navaja PDF no guarda el texto en el servidor."),
+      ("¿Cómo funciona sin internet?", "Una vez cargada la herramienta, Frases importantes funciona sin conexión y mantiene el orden de las frases del PDF. Si pides otro idioma, el motor de Firefox traduce solo las frases elegidas en tu equipo. Si faltan modelos y estás sin conexión, recibes el resumen en el idioma del PDF."),
+      ("¿Qué pasa si el PDF es largo?", "Frases importantes selecciona más frases en documentos largos. Con IA, la herramienta resume por partes y reúne los resúmenes.")]),
 ]
 
 INICIO = ("", "inicio", None,

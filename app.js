@@ -3997,9 +3997,10 @@ function estiloDeFuente(fuente, estilos) {
 }
 const mediana = (xs) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 // Una página → { bloques: [ párrafo | imagen ], sinTexto }  (medidas en puntos, desde arriba a la izquierda)
-async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => false) {
+async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => false, cargarFuentes = true, conservarLineas = false) {
   const v = pagina.getViewport({ scale: 1 }), W = v.width, H = v.height;
-  const ops = await pagina.getOperatorList();                 // de paso, carga las fuentes (nombre, negrita, cursiva)
+  // El resumen por frases solo necesita el texto y su posición.
+  const ops = conImagenes || cargarFuentes ? await pagina.getOperatorList() : null;
   const tc = await pagina.getTextContent();
   const fuenteDe = new Map();
   const estiloDe = (id) => {
@@ -4084,7 +4085,9 @@ async function leerPaginaWord(pdfjs, pagina, conImagenes, omitirRenglon = () => 
     const titulo = size >= cuerpo * 1.6 ? 1 : size >= cuerpo * 1.25 && rs.length <= 3 ? 2 : 0;
     const texto = trozos.map((t) => t.t).join("").trim();
     const margen = rs.length <= 2 && texto.length < 90 && (q.top < H * 0.08 || rs[rs.length - 1].base > H * 0.92) ? texto.replace(/\d+/g, "#").toLowerCase() : null;
-    return { tipo: "p", top: q.top, margen, trozos, sangria: centrado || derecha ? 0 : Math.max(0, rs.length > 1 ? Math.min(...rs.slice(1).map((x) => x.x0)) - izq : q.x0 - izq),
+    return { tipo: "p", top: q.top, margen, trozos,
+      ...(conservarLineas ? { textoResumen: rs.map(textoDe).join("\n") } : {}),
+      sangria: centrado || derecha ? 0 : Math.max(0, rs.length > 1 ? Math.min(...rs.slice(1).map((x) => x.x0)) - izq : q.x0 - izq),
       primera: rs.length > 1 ? rs[0].x0 - Math.min(...rs.slice(1).map((x) => x.x0)) : 0,
       antes: q.hueco === null ? 0 : Math.max(0, q.hueco - size * interlinea), alin: centrado ? "center" : derecha ? "right" : justificado ? "both" : null,
       titulo, interlinea, renglones: rs.length, size: Math.max(...trozos.map((t) => t.size), 1) };
@@ -5440,7 +5443,7 @@ const privacidadNube = {
   "html-a-pdf": "Se envían la dirección o el contenido de tu archivo HTML y las opciones a Cloudflare Browser Rendering. Si pegas una dirección, Cloudflare consulta esa página pública. Navaja PDF no guarda la entrada ni el PDF después de la conversión.",
   "pedir-firmas-pdf": "En Cloudflare se guardan el PDF, su nombre y el mensaje cifrados durante un máximo de 7 días. La clave solo va en el enlace. Puedes borrar la solicitud antes.",
   "traducir-pdf": "Primero intentamos traducir en tu equipo. Si autorizas usar Cloudflare Workers AI, se envían el texto extraído del PDF y los idiomas. Navaja PDF no guarda el texto después de procesarlo.",
-  "resumir-pdf": "Se envían a Cloudflare Workers AI el texto extraído del PDF, el idioma y la extensión del resumen. Navaja PDF no guarda el texto después de procesarlo.",
+  "resumir-pdf": "Si continúas con IA, se envían a Cloudflare Workers AI el texto extraído del PDF, el idioma y la extensión del resumen. Navaja PDF no guarda el texto después de procesarlo. Puedes elegir Frases importantes para hacer el resumen en tu equipo.",
 };
 const aceptadasNube = new Set();
 const dialogoNube = $("dialogoNube");
@@ -6044,6 +6047,7 @@ async function detectarLocal(muestra, tarea) {
 
 async function leerParaIa(archivo, tarea) {
   const pdfjs = await pdfJs();
+  const soloTexto = tarea.clave === "Resumir" && tarea.modoResumen === "frases";
   const carga = pdfjs.getDocument({ data: await archivo.arrayBuffer() });
   try {
     const pdf = await carga.promise;
@@ -6052,7 +6056,7 @@ async function leerParaIa(archivo, tarea) {
       tarea.signal.throwIfAborted();
       tarea.avance(i, pdf.numPages, "Leyendo el PDF");
       const pagina = await pdf.getPage(i + 1);
-      paginas.push(await leerPaginaWord(pdfjs, pagina, false));
+      paginas.push(await leerPaginaWord(pdfjs, pagina, false, undefined, !soloTexto, tarea.clave === "Resumir"));
       pagina.cleanup();
     }
     quitarPiesWord(paginas);
@@ -6187,7 +6191,7 @@ async function resumirPartes(texto, resumir, maximo, tarea) {
   }
 }
 
-async function resumirNube(_paginas, bloques, tarea) {
+async function resumirNube(bloques, tarea) {
   const { signal, idioma, largo } = tarea;
   const texto = bloques.map((b) => b.trozos.map((t) => t.t).join("")).join("\n\n");
   let resumen;
@@ -6224,11 +6228,98 @@ async function resumirNube(_paginas, bloques, tarea) {
     }
   }
   if (!resumen) {
+    signal.throwIfAborted();
+    if (!navigator.onLine) return null;
     resumen = await resumirPartes(texto, async (parte, tam) => {
       const r = await usarNube("resumir-pdf", "/ia/resumir", { ...cuerpoJson({ texto: parte, largo: tam, idioma }), signal });
       return (await r.json()).resumen;
     }, 18_000, tarea);
     elegirMotor(tarea, MOTOR_SERVIDOR);
+  }
+  return resumen;
+}
+
+async function extraerFrases(paginas, tarea) {
+  const { signal, largo } = tarea;
+  const trabajo = abrirTrabajo();
+  const cancelar = () => trabajo.cancelar();
+  signal.addEventListener("abort", cancelar, { once: true });
+  try {
+    signal.throwIfAborted();
+    const etapas = ["Separando frases", "Contando palabras", "Eligiendo las frases importantes"];
+    tarea.avance(0, etapas.length, etapas[0]);
+    return await trabajo.ejecutar("resumirFrases", {
+      largo, bloques: paginas.flatMap(({ bloques }, pagina) => bloques.map((b) => ({
+        texto: b.textoResumen, titulo: b.titulo, pagina,
+      }))),
+    }, () => { throw new Error("No se pudo iniciar el resumen en segundo plano."); },
+    (etapa) => tarea.avance(etapa, etapas.length, etapas[etapa]));
+  } finally {
+    signal.removeEventListener("abort", cancelar);
+    trabajo.cerrar();
+  }
+}
+
+async function traducirFrases(frases, origen, tarea) {
+  const { signal, idioma } = tarea;
+  const { rutaBergamot, prepararModelos, traducirEnWorker } = await import("./traducir/cliente.mjs");
+  const pares = rutaBergamot(origen, idioma);
+  if (!pares) return null;
+  try {
+    const modelos = await prepararModelos(pares, signal, async (bytes) => {
+      if (!navigator.onLine) return false;
+      const peso = (bytes / 1e6).toFixed(2);
+      return preguntarNube("Descarga del modelo de Firefox",
+        `Se descargarán ${peso} MB para traducir las frases en tu equipo. Después podrás usar estos modelos sin internet. Si cancelas la descarga, el resumen queda en el idioma del PDF.`,
+        "Descargar modelos", undefined, signal);
+    }, (hechas, total) => tarea.avance(hechas, total, "Descargando modelos de Firefox",
+      `${(hechas / 1e6).toFixed(2)} de ${(total / 1e6).toFixed(2)} MB`));
+    if (!modelos) return null;
+    const traducidas = await traducirEnWorker(modelos, frases, signal,
+      (hechas, total) => tarea.avance(hechas, total, "Traduciendo las frases con el motor de Firefox"));
+    return traducidas.length === frases.length && traducidas.every((frase) => frase.trim()) ? traducidas : null;
+  } catch (e) {
+    signal.throwIfAborted();
+    if (e.name === "AbortError") throw e;
+    return null;
+  }
+}
+
+async function resumirPdf(paginas, bloques, tarea) {
+  const { signal } = tarea;
+  let idioma = tarea.idioma, resumen, mensaje;
+  if (tarea.modoResumen === "ia") {
+    resumen = await resumirNube(bloques, tarea);
+    if (!resumen) {
+      const usarFrases = await preguntarNube("La IA necesita internet",
+        "El resumen con IA de Chrome no está disponible y estás sin conexión. Puedes resumir con las frases importantes del PDF en tu equipo.",
+        "Usar Frases importantes", undefined, signal);
+      signal.throwIfAborted();
+      if (!usarFrases) throw new DOMException("Operación cancelada.", "AbortError");
+      $("modoResumen").value = "frases";
+    }
+  }
+  if (!resumen) {
+    const extraido = await extraerFrases(paginas, tarea);
+    let { frases } = extraido;
+    const origen = extraido.idioma;
+    if (!frases.length) throw new Error("No se encontraron frases para resumir en el PDF.");
+    elegirMotor(tarea, "Frases importantes del PDF, en tu equipo");
+    if (!origen) {
+      idioma = "";
+      mensaje = "Resumen en el idioma del PDF. No se pudo detectar el idioma para traducirlo.";
+    } else if (origen !== idioma) {
+      const traducidas = await traducirFrases(frases, origen, tarea);
+      if (traducidas) {
+        frases = traducidas;
+        elegirMotor(tarea, "Frases importantes del PDF, traducidas con el motor de Firefox, en tu equipo");
+      } else {
+        idioma = origen;
+        mensaje = navigator.onLine ? "Resumen en el idioma del PDF. La traducción con Firefox no se completó."
+          : "Resumen en el idioma del PDF. Sin conexión, la traducción necesita que los modelos de Firefox estén guardados.";
+      }
+    }
+    resumen = frases.map((frase) => "- " + frase.replace(/\s+/g, " ").trim()).join("\n");
   }
   signal.throwIfAborted();
   $("textoResumen").textContent = resumen;
@@ -6236,6 +6327,7 @@ async function resumirNube(_paginas, bloques, tarea) {
   $("textoResumen").hidden = $("copiarResumen").hidden = false;
   filaDescarga($("salidaResumir"), codNube.encode(resumen + "\n"), sinExt(tarea.archivo.name) + " (resumen).md",
     "Resumen", "text/markdown;charset=utf-8");
+  return mensaje;
 }
 
 function prepararVistaIa(clave, ejecutar) {
@@ -6256,7 +6348,7 @@ function prepararVistaIa(clave, ejecutar) {
     control = new AbortController();
     const tarea = {
       clave, archivo, signal: control.signal, de: $("idiomaOrigen").value, a: $("idiomaDestino").value,
-      idioma: $("idiomaResumen").value, largo: $("largoResumen").value,
+      idioma: $("idiomaResumen").value, largo: $("largoResumen").value, modoResumen: $("modoResumen").value,
       avance(hechas, total, mensaje, detalle = `${hechas + 1} de ${total}`) {
         barra.value = hechas / total;
         aviso("aviso" + clave, `${mensaje}… ${detalle}`);
@@ -6276,9 +6368,9 @@ function prepararVistaIa(clave, ejecutar) {
         ocr.hidden = false;
         throw new Error("Este PDF no tiene texto. Pásalo primero por Reconocer texto (OCR).");
       }
-      await ejecutar(paginas, bloques, tarea);
+      const mensaje = await ejecutar(paginas, bloques, tarea);
       barra.value = 1;
-      aviso("aviso" + clave, "Listo.");
+      aviso("aviso" + clave, mensaje || "Listo.");
     } catch (e) {
       aviso("aviso" + clave, mensajeNube(e), e.name !== "AbortError");
       barra.hidden = true;
@@ -6291,6 +6383,6 @@ function prepararVistaIa(clave, ejecutar) {
 }
 
 prepararVistaIa("Traducir", traducirNube);
-prepararVistaIa("Resumir", resumirNube);
+prepararVistaIa("Resumir", resumirPdf);
 $("copiarResumen").onclick = () => copiarNube($("textoResumen").textContent, "avisoResumir");
 if (!devolverTurnstile()) verVista();

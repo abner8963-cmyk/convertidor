@@ -72,7 +72,7 @@
       <li><a href="html-a-pdf/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M8 13l-2 2 2 2m8-4 2 2-2 2"/></svg><b>HTML a PDF</b><span>Convierte una página web o un archivo HTML</span><small class="etiqueta-nube">☁ Usa internet</small></a></li>
       <li><a href="pedir-firmas-pdf/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h11l4 4v12H4zM8 16l3-3m1 3h4"/></svg><b>Pedir firmas</b><span>Envía un PDF cifrado para que lo firmen</span><small class="etiqueta-nube">☁ Usa internet</small></a></li>
       <li><a href="traducir-pdf/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h12M9 3v2m-4 3c1 4 4 6 8 8m0-11c-1 5-4 8-9 11m10 4 4-9 4 9m-6-3h4"/></svg><b>Traducir PDF</b><span>Descarga la traducción en Word y texto</span><small class="etiqueta-nube">☁ Usa internet</small></a></li>
-      <li><a href="resumir-pdf/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h4"/></svg><b>Resumir PDF</b><span>Saca las ideas principales de un PDF</span><small class="etiqueta-nube">☁ Usa internet</small></a></li>
+      <li><a href="resumir-pdf/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h4"/></svg><b>Resumir PDF</b><span>Saca las ideas principales de un PDF</span></a></li>
     </ul>
     <h2 class="grupo">Imágenes</h2>
     <ul class="portada">
@@ -174,10 +174,11 @@
 
   <div id="vista-resumir-pdf" hidden>
     <p class="volver"><a href="./">← Todas las herramientas</a></p>
-    <h2>Resumir PDF <small class="etiqueta-nube">☁ Usa internet</small></h2>
+    <h2>Resumir PDF</h2>
     <section class="tarjeta">
       <div class="zona" id="zonaResumir" tabindex="0" role="button" aria-label="Elegir PDF"><b>Elige o arrastra un PDF</b><span id="infoResumir">Archivo .pdf</span></div>
       <input type="file" id="archivoResumir" hidden accept=".pdf,application/pdf">
+      <label class="campo">Cómo resumir <select id="modoResumen"><option value="frases" selected>Frases importantes (en tu equipo, sin internet)</option><option value="ia">Con IA (redacta el resumen ☁ puede usar internet)</option></select></label>
       <div class="opciones">
         <label class="campo">Idioma del resumen <select id="idiomaResumen"><option value="es">Español</option><option value="en">Inglés</option><option value="pt">Portugués</option><option value="fr">Francés</option><option value="de">Alemán</option><option value="it">Italiano</option></select></label>
         <label class="campo">Extensión <select id="largoResumen"><option value="corto">Corto</option><option value="medio" selected>Medio</option><option value="largo">Largo</option></select></label>

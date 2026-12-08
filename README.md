@@ -285,8 +285,10 @@ y se reinician a medianoche UTC. Las escrituras de KV se reservan para los archi
   estado, vencimiento y los hashes de los tokens. El dueño puede borrar la solicitud antes.
   El fragmento del enlace contiene la clave y solo se usa en el navegador. Los enlaces del dueño
   se guardan localmente para volver a abrirlos.
-- **Traducir y resumir.** Primero se intenta la IA integrada en el navegador. Para traducir también
-  se intenta el motor de Firefox en el equipo. Con permiso,
+- **Traducir y resumir.** Frases importantes selecciona el texto del PDF en el equipo sin un modelo
+  de IA. Si se pide otro idioma, el motor de Firefox traduce solo las frases seleccionadas en el
+  equipo. Al traducir un PDF completo o elegir Con IA para resumir, primero se intenta la IA
+  integrada en el navegador. Para traducir también se intenta el motor de Firefox. Con permiso,
   Cloudflare Workers AI recibe texto extraído y las opciones de idioma o extensión. Navaja PDF
   no persiste ese texto ni el resultado en el servidor. La pantalla identifica qué motor se usó.
 
