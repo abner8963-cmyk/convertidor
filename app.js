@@ -1041,7 +1041,6 @@ $("botonAImg").onclick = async () => {
 // Casi todo el peso de un PDF son sus imágenes. Aquí se vuelven a guardar como JPG con menos
 // calidad y, si traen más puntos de los que hacen falta, más chicas. El texto y los dibujos no
 // se tocan. Lo que no se sabe tratar con seguridad (CMYK, paletas, máscaras, 1 bit) se deja igual.
-const NIVELES = { ligera: { ppp: 220, calidad: 0.82 }, media: { ppp: 150, calidad: 0.68 }, maxima: { ppp: 96, calidad: 0.5 } };
 const porComprimir = [];
 function pintarComp() {
   const ul = $("listaComp");
@@ -1066,7 +1065,7 @@ zonaDeArchivos($("zonaComp"), $("archivosComp"), (fs) => {
 });
 $("limpiarComp").onclick = () => { porComprimir.length = 0; pintarComp(); aviso("avisoComp", ""); };
 $("botonComp").onclick = () => conTrabajo("Comp", () => porComprimir.length > 0, async (ejecutar, verificar, informar) => {
-  const nivel = NIVELES[document.querySelector('input[name="nivel"]:checked').value];
+  const nivel = trabajos.NIVELES_PDF[document.querySelector('input[name="nivel"]:checked').value];
   const archivos = [...porComprimir], notas = [], hechos = [];
   let fallo = false;
   for (const [i, f] of archivos.entries()) {
@@ -2601,10 +2600,9 @@ async function procesarLista(s, lista, hacer, nombreZip, resumen = null, {
 }
 
 // ---- comprimir imagen
-const NIVELES_IMG = { ligera: { calidad: 0.85, colores: 256, lado: 0 }, media: { calidad: 0.72, colores: 192, lado: 0 }, maxima: { calidad: 0.55, colores: 96, lado: 2048 } };
 const listaCI = listaImagenes("CI");
 $("botonCI").onclick = () => conTrabajo("CI", () => listaCI.items.some((x) => !x.mala), (ejecutar, verificar, informar) => {
-  const nivel = NIVELES_IMG[document.querySelector('input[name="nivelCI"]:checked').value];
+  const nivel = trabajos.NIVELES_IMG[document.querySelector('input[name="nivelCI"]:checked').value];
   let antes = 0, despues = 0;
   return procesarLista("CI", listaCI, async ({ f }) => {
     const fmt = mismoFormato(await formatoDe(f), sabeWebp);

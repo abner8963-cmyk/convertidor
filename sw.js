@@ -7,13 +7,14 @@
 //    si por algo faltan, aquí se arman igual.
 // 3. Guarda la página y sus scripts para que funcione sin internet.
 
-const VERSION = "37";
+const VERSION = "38";
 const CACHE_COMPARTIDO = "convertidor-compartido";
 const CACHE_APP = "convertidor-app-" + VERSION;
 const CACHE_LO = "convertidor-lo-2.7.2";          // cambia solo si cambia LibreOffice
 const CACHE_HEIC = "convertidor-heic-kvazaar-1";
 const ARCHIVOS_HEIC = new Set(["lib/libheif.js", "lib/libheif.wasm", "lib/heic-enc.mjs", "lib/heic-enc.wasm"]);
 const CACHE_MUPDF = "convertidor-mupdf-1.28.6";
+const CACHE_JSQUASH = "convertidor-jsquash-oxipng-2.3.0";
 const CACHE_TRADUCIR = "convertidor-traducir-2"; // igual que en traducir/modelos.mjs
 const CACHE_FASE4 = "convertidor-fase4b-1";
 const CACHE_OCR = "convertidor-ocr-7.0.0";        // los recursos nuevos se guardan al primer uso
@@ -31,7 +32,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     for (const nombre of await caches.keys()) {
-      if (nombre !== CACHE_APP && nombre !== CACHE_LO && nombre !== CACHE_OCR && nombre !== CACHE_COMPARTIDO && nombre !== CACHE_HEIC && nombre !== CACHE_FASE4 && nombre !== CACHE_MUPDF && nombre !== CACHE_TRADUCIR) await caches.delete(nombre);
+      if (nombre !== CACHE_APP && nombre !== CACHE_LO && nombre !== CACHE_OCR && nombre !== CACHE_COMPARTIDO && nombre !== CACHE_HEIC && nombre !== CACHE_FASE4 && nombre !== CACHE_MUPDF && nombre !== CACHE_JSQUASH && nombre !== CACHE_TRADUCIR) await caches.delete(nombre);
     }
     await self.clients.claim();
   })());
@@ -171,6 +172,9 @@ self.addEventListener("fetch", (e) => {
   if (ruta.startsWith("traducir/modelos/")) return;
   if ((ruta.startsWith("lib/bergamot/") || ruta.startsWith("traducir/")) && e.request.method === "GET") {
     return e.respondWith(recursoBajoDemanda(e.request, CACHE_TRADUCIR));
+  }
+  if (ruta.startsWith("lib/jsquash/") && e.request.method === "GET") {
+    return e.respondWith(recursoBajoDemanda(e.request, CACHE_JSQUASH));
   }
   const esMuPdf = ruta.startsWith("lib/mupdf/");
   const esFase4 = ruta.startsWith("lib/fase4/") && ruta !== "lib/fase4/worker.js";

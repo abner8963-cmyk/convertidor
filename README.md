@@ -117,14 +117,23 @@ este build no sabe bajarlo solo.
 
 ## Herramientas de imagen
 
-Comprimir, cambiar tamaño, recortar, convertir (JPG, PNG, WebP) y girar imágenes, sin librerías:
+Para comprimir, cambiar tamaño, recortar, convertir (JPG, PNG, WebP) y girar imágenes,
 el navegador abre la imagen con `createImageBitmap` (ya derecha, según la orientación EXIF de la
 cámara), un `canvas` la transforma y `toBlob` la guarda. Para achicar mucho se reduce a la mitad
 varias veces, que se ve mejor que de un solo golpe. Al comprimir, los PNG pasan a PNG de hasta 256
 colores (como TinyPNG): si la imagen ya tiene 256 colores o menos se guardan exactos; si no, se
 eligen por corte en la mediana con difuminado Floyd-Steinberg, conservando la transparencia, y el
-PNG se escribe a mano (zlib con `CompressionStream`). Volver a guardar una imagen le quita los datos
-de la cámara (fecha, ubicación). Las fotos HEIC se abren con libheif.
+PNG se escribe a mano (zlib con `CompressionStream`). Solo en el nivel «Mucho», el worker carga OxiPNG al comprimir el
+primer PNG y conserva su salida cuando reduce el peso sin cambiar los píxeles del PNG indexado.
+Si falla el WASM, se usa el PNG indexado. El service worker guarda el optimizador para uso sin
+conexión. Volver a guardar una imagen le quita los datos de la cámara (fecha, ubicación). Las fotos
+HEIC se abren con libheif.
+
+| Componente | Versión | Licencia | Descarga |
+| --- | --- | --- | ---: |
+| [OxiPNG de jSquash, WASM y cargador](lib/jsquash/BUILD.md) | `@jsquash/oxipng` 2.3.0 | Apache-2.0 (jSquash), MIT (OxiPNG) | 170,7 kB antes de compresión HTTP |
+
+Los [resultados del banco jSquash](pruebas/jsquash.md) incluyen JPEG, PNG, WebP y el tamaño final de los PDF.
 
 ## Comparar PDF y convertir a Markdown, PowerPoint o Excel
 
