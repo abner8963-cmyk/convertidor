@@ -170,19 +170,20 @@ iniciar la operación, con una barra de avance, y quedan en Cache Storage para u
 | [Perfil sRGB ICC de Artifex](https://github.com/ArtifexSoftware/ghostpdl/blob/2d6e764c1f4a73520ed6de6dd3fa78ad30cd6a63/iccprofiles/srgb.icc) y [PDFA_def.ps](https://github.com/ArtifexSoftware/ghostpdl/blob/2d6e764c1f4a73520ed6de6dd3fa78ad30cd6a63/lib/PDFA_def.ps) | Misma revisión de Ghostscript | AGPL-3.0-or-later | 4 KB |
 | [ONNX Runtime Web](https://www.npmjs.com/package/onnxruntime-web/v/1.22.0) | 1.22.0 | MIT y [avisos de terceros](lib/fase4/ONNXRuntime.NOTICES) | 11.28 MB en WASM o 22.27 MB en WebGPU |
 | [MODNet de retrato, exportación ONNX de Xenova](https://huggingface.co/Xenova/modnet/tree/fa2fa546052fba4c08921230a26cc69a333fca12) | FP32, `fa2fa54` | Apache-2.0 para [código y pesos](https://github.com/ZHKKKe/MODNet#license) | 25.89 MB |
+| [ISNet de IMG.LY](https://github.com/imgly/background-removal-js/blob/main/bundle/models/isnet_quint8) | ONNX quint8 | MIT según IMG.LY, [licencia y procedencia](lib/fase4/ISNet.LICENSE) | 44.35 MB |
 | [Real-ESRGAN, exportación ONNX](https://huggingface.co/CoderViking/realesr-general-x4v3-onnx/tree/c6a971706797c7502945a2b4c4274fce4900d4ab) | `realesr-general-x4v3`, opset 17, [pesos v0.2.5.0](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) | BSD-3-Clause para [el modelo exportado](https://huggingface.co/CoderViking/realesr-general-x4v3-onnx/blob/c6a971706797c7502945a2b4c4274fce4900d4ab/README.md#license) | 4.87 MB |
 | [YuNet de OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/f12e12798e8314f7c074a6656816c048dcc95b7a/models/face_detection_yunet) | ONNX FP32 2023mar | MIT, [licencia del modelo](lib/fase4/YuNet.LICENSE) | 0.23 MB |
 
 Los tamaños son decimales y corresponden a los archivos antes de la compresión HTTP. Las licencias
-y avisos se encuentran en [lib/fase4](lib/fase4/). MODNet se distribuye en dos partes (20 MB y 5.89 MB).
-El [manifiesto](lib/fase4/modnet.partes.json) incluye el tamaño y SHA-256 de ambas partes y del modelo completo.
+y avisos se encuentran en [lib/fase4](lib/fase4/). MODNet se distribuye en dos partes e ISNet en tres.
+Sus manifiestos ([MODNet](lib/fase4/modnet.partes.json) e [ISNet](lib/fase4/isnet.partes.json)) incluyen el tamaño y SHA-256 de cada parte y del modelo completo. Los pesos se descargan al usar el modo correspondiente.
 ONNX Runtime se comparte entre las herramientas de imagen que usan el mismo motor.
 
 - **PDF a PDF/A.** Ofrece 2b (predeterminado), 1b y 3b con conversión RGB. En 1b Ghostscript aplana la
   transparencia a 150 ppp. Se comprueban el identificador XMP y la referencia al perfil de color.
   Para certificar conformidad se necesita un validador independiente. Los PDF protegidos requieren
   quitar la contraseña primero. Consulta el [origen y la receta del WASM](lib/gs.BUILD.md).
-- **Quitar fondo.** MODNet separa personas en retratos. Admite lotes y muestra el antes y el después.
+- **Quitar fondo.** «Personas» usa MODNet para retratos. «Objetos y todo lo demás» usa ISNet quint8, descarga unos 44 MB de pesos la primera vez y tarda más. Ambos modos admiten lotes, vista previa y PNG con fondo transparente, blanco o de color.
   Guarda PNG con fondo transparente, blanco o de color. Intenta WebGPU con un adaptador de hardware y usa WASM cuando el
   navegador o el modelo no pueden usar la GPU.
 - **Mejorar y ampliar foto.** Real-ESRGAN procesa mosaicos superpuestos y recorta los bordes de cada

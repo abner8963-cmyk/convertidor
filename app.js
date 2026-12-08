@@ -5334,7 +5334,8 @@ fondo4.alRecibir = () => {
   $("revisionQF").hidden = true;
   pintarFondo4();
 };
-$("botonQF").onclick = () => fondo4.ejecutar("fondo", {}, ({ resultados, errores }) => {
+$("modeloQF").onchange = () => { fondo4.alRecibir(); aviso("avisoQF", ""); };
+$("botonQF").onclick = () => fondo4.ejecutar("fondo", { modelo: $("modeloQF").value }, ({ resultados, errores }) => {
   fondo4.limpiar();
   previaFondo4 = resultados;
   $("imagenQF").replaceChildren(...resultados.map((r, i) => new Option(fondo4.archivos[r.i].name, String(i))));

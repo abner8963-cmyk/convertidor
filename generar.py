@@ -158,7 +158,7 @@ PAGINAS = [
      ["Elige un PDF sin contraseña.", "Selecciona el formato y convierte.", "Descarga el PDF para archivo."],
      [("¿Se certifica el PDF?", "La app revisa que la salida incluya el perfil de color y los metadatos pedidos. Para certificar conformidad usa un validador PDF/A independiente.")]),
     ("quitar-fondo", "quitar-fondo", "Quitar fondo",
-     "Separa a la persona del fondo con MODNet y guarda un PNG transparente, blanco o de color.",
+     "Separa personas u objetos del fondo y guarda un PNG transparente, blanco o de color.",
      ["Elige una o más fotos.", "Quita el fondo y revisa las vistas de antes y después.", "Prepara las descargas."],
      [("¿En qué fotos funciona mejor?", "En retratos. Los objetos, fondos parecidos a la ropa y los bordes finos pueden requerir ajustes con otro editor.")]),
     ("mejorar-foto", "mejorar-foto", "Mejorar y ampliar foto",

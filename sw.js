@@ -7,7 +7,7 @@
 //    si por algo faltan, aquí se arman igual.
 // 3. Guarda la página y sus scripts para que funcione sin internet.
 
-const VERSION = "41";
+const VERSION = "42";
 const CACHE_COMPARTIDO = "convertidor-compartido";
 const CACHE_APP = "convertidor-app-" + VERSION;
 const CACHE_LO = "convertidor-lo-2.7.2";          // cambia solo si cambia LibreOffice
@@ -188,7 +188,9 @@ self.addEventListener("fetch", (e) => {
       const guardada = await c.match(e.request);
       if (guardada) return { resp: guardada };
       const resp = await fetch(e.request);
-      return { resp, guardado: resp.ok ? c.put(e.request, resp.clone()).catch(() => {}) : undefined };
+      // El worker de imágenes guarda estas partes después de verificar el SHA-256.
+      const parteModelo = /^lib\/fase4\/(modnet|isnet)\.\d+\.bin$/.test(ruta);
+      return { resp, guardado: resp.ok && !parteModelo ? c.put(e.request, resp.clone()).catch(() => {}) : undefined };
     });
     e.waitUntil(respuesta.then(({ guardado }) => guardado).catch(() => {}));
     return e.respondWith(respuesta.then(({ resp }) => conCabeceras(resp)));

@@ -50,7 +50,7 @@
     </ul>
     <h2 class="grupo">Imágenes</h2>
     <ul class="portada">
-      <li><a href="#quitar-fondo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM6 16l4-5 3 3 2-2 3 4M16 8h2"/></svg><b>Quitar fondo</b><span>Separa a la persona del fondo de la foto</span></a></li>
+      <li><a href="#quitar-fondo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM6 16l4-5 3 3 2-2 3 4M16 8h2"/></svg><b>Quitar fondo</b><span>Separa personas y objetos del fondo</span></a></li>
       <li><a href="#mejorar-foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM6 16l4-5 3 3 2-2 3 4M16 8h2"/></svg><b>Mejorar y ampliar foto</b><span>Amplía una foto al doble o al cuádruple</span></a></li>
       <li><a href="#difuminar-caras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM6 16l4-5 3 3 2-2 3 4M16 8h2"/></svg><b>Difuminar caras</b><span>Detecta, difumina o pixela rostros</span></a></li>
       <li><a href="#marcaimagen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM6 16l4-5 3 3 2-2 3 4M16 8h2"/></svg><b>Marca de agua en imágenes</b><span>Pon tu texto o logo en varias fotos</span></a></li>
@@ -1286,10 +1286,12 @@
     <section class="tarjeta">
       <div class="zona" id="zonaQF" tabindex="0" role="button" aria-label="Elegir imágenes">
         <b>Elige o arrastra imágenes</b>
-        <span id="infoQF">Separa a la persona del fondo de la foto.</span>
+        <span id="infoQF">Separa personas y objetos del fondo.</span>
       </div>
       <input type="file" id="archivoQF" hidden accept="image/*,.heic,.heif" multiple>
       <div id="opcionesQF" hidden>
+        <label class="campo">Qué conservar <select id="modeloQF" aria-describedby="ayudaModeloQF"><option value="modnet">Personas</option><option value="isnet">Objetos y todo lo demás</option></select></label>
+        <p class="aviso" id="ayudaModeloQF">Objetos y todo lo demás descarga unos 44 MB la primera vez y tarda más.</p>
         <div class="opciones"><label class="campo">Fondo <select id="fondoQF"><option value="transparente">Transparente</option><option value="blanco">Blanco</option><option value="color">Color</option></select></label>
         <label class="campo" id="campoColorQF" hidden>Color <input type="color" id="colorQF" value="#ffffff"></label></div>
         <div class="acciones">
@@ -1307,7 +1309,6 @@
       </div>
       <progress class="fase4-avance" id="avanceQF" max="1" aria-label="Avance" hidden></progress>
       <p class="aviso" id="avisoQF" aria-live="polite"></p>
-      <p class="aviso">El modelo está entrenado para retratos. La primera vez se descarga al iniciar.</p>
       <ul class="salida" id="salidaQF"></ul>
     </section>
   </div>

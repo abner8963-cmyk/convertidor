@@ -1,0 +1,21 @@
+{
+  "bytes": 44348940,
+  "sha256": "d1ca3535c21b53d08fa3b640e5949389f82e764f6376a0502d44982c35cae482",
+  "partes": [
+    {
+      "archivo": "isnet.01.bin",
+      "bytes": 20000000,
+      "sha256": "4abdc11a9623989ad497b0461a5582781ecb45567ecab0a096f199859d95dd6f"
+    },
+    {
+      "archivo": "isnet.02.bin",
+      "bytes": 20000000,
+      "sha256": "12a44348c728c0d555e12e8140ca55a2315e86282db1e35b9574b7e19d1fdcba"
+    },
+    {
+      "archivo": "isnet.03.bin",
+      "bytes": 4348940,
+      "sha256": "5fa5c2760fc2464e2a2cb79b8a80624778814625b677466a972a14694a5c028c"
+    }
+  ]
+}
