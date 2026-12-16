@@ -168,6 +168,19 @@ No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se constr
 - Revisar el diff, correr las pruebas, probar en Chrome y publicar en `main` solo con el visto bueno del dueño. Después, verificar los dos sitios.
 - Verifica que un repo, su licencia y su actividad existan (`gh api repos/X`) antes de proponerlo.
 
+**Trabajo desde varios lugares**
+
+La app se modifica desde la computadora del dueño y también desde otras sesiones de Claude. Lo único que comparten es este repo.
+- Antes de editar: `git fetch` y `git pull --ff-only` en `main`; revisa con `git log` qué cambió.
+- Un cambio por rama (`prueba-…`), y avisa al dueño en qué herramienta trabajas. No hagas dos cambios a la vez sobre la misma sección de `app.js`.
+- **No hagas push a `main` sin el visto bueno del dueño**: se publica de inmediato. Nunca uses `push --force` en `main`.
+- Antes de integrar, trae `main` a tu rama y vuelve a correr las pruebas.
+- Si chocan páginas generadas o `sitemap.xml`, no los resuelvas a mano: arregla `fuente/cuerpo.html` o `generar.py` y corre `python3 generar.py`.
+- Si choca `VERSION` en `sw.js`, usa un número mayor que el de las dos ramas.
+- Los archivos privados de prueba y `CLOUDFLARE_API_TOKEN` solo están en la computadora del dueño. No los pidas ni los subas. Si cambias `servidor/`, avisa que falta publicar `navaja-api` desde ahí.
+- Si no puedes probar algo en tu entorno (Chrome, LibreOffice, celular), dilo.
+- Al terminar un cambio importante, actualiza en el mismo commit este archivo: estado, §4, §5 y §6.
+
 **Decisiones y por qué**
 - **Todo local por defecto**: la privacidad es el sentido de la app. Lo que sale del equipo lleva «☁» y pide permiso.
 - **Orden de respaldo**: equipo → Space de Hugging Face → Cloudflare. HTML a PDF se queda en Cloudflare porque necesita un navegador real.
