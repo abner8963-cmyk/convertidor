@@ -22,7 +22,7 @@ de datos móviles que no llegan a GitHub Pages por IPv4).
   `lo/browser.worker.global.js` el límite para arrancar subió de 120 s a 15 min, porque en
   celulares y computadoras lentas el arranque puede pasar de dos minutos.
 - `soffice.wasm` y `soffice.data` (247 MB) van comprimidos con gzip y partidos en pedazos de
-  20 MB (Cloudflare Pages acepta hasta 25 MB por archivo) (`lo/partes/`, descritos en `partes.json`). La página los baja una vez (77 MB),
+  20 MB (Cloudflare acepta hasta 25 MiB por archivo) (`lo/partes/`, descritos en `partes.json`). La página los baja una vez (77 MB),
   los descomprime con `DecompressionStream` y los guarda en el almacenamiento del navegador.
 - LibreOffice necesita `SharedArrayBuffer`, que exige los encabezados COOP/COEP. En Cloudflare
   los pone `_headers`; GitHub Pages no deja configurarlos, así que ahí los pone `sw.js` (un service worker), que además sirve los
@@ -37,16 +37,16 @@ Lo hace [qpdf](https://github.com/qpdf/qpdf) 12.2.0 (Apache-2.0) compilado a Web
 ## Reconocer texto (OCR)
 
 [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 con `tesseract.js-core` 7.0.0 (Apache-2.0) y los
-idiomas español e inglés (`4.0.0_best_int` de `@tesseract.js-data`), todo en `ocr/` sin cambios. Se baja
-la primera vez que se usa (unos 9 MB) y `sw.js` lo guarda aparte, para que no se vuelva a bajar cuando
+idiomas español, inglés, griego antiguo y hebreo (`4.0.0_best_int` de `@tesseract.js-data`), todo en `ocr/`
+sin cambios. Se baja la primera vez que se usa (unos 9 MB con español e inglés; los otros idiomas, solo si se eligen) y `sw.js` lo guarda aparte, para que no se vuelva a bajar cuando
 la app se actualiza. El PDF original no se redibuja: solo se le escribe encima el texto, invisible.
 
 Algunos PDF traen texto que se ve bien pero al copiarlo sale basura (fuentes TrueType con un ToUnicode
 vacío, como los que hacía Mac OS X 10.5). En esos, la app no lee todo el libro: identifica cada dibujo de
 letra por su forma (huella de su contorno en la fuente incrustada), lee con OCR solo las hojas que traen
 dibujos que aún no conoce (unas 100 en un libro de 2,000) y escribe en cada fuente la tabla código → letra.
-Las hojas quedan intactas y el archivo casi no crece. Lo que el OCR no puede leer (p. ej. griego) se queda
-como estaba.
+Las hojas quedan intactas y el archivo casi no crece. Lo que el OCR no puede leer con los idiomas elegidos
+se queda como estaba.
 
 ## Firmar PDF
 
@@ -73,12 +73,13 @@ Lo que queda fuera se esconde pero sigue dentro del archivo.
 
 ## Reparar PDF
 
-Del mejor intento al último recurso: qpdf lo reescribe si lo lee sin errores; pdf-lib lo lee objeto
+Del mejor intento al último recurso: qpdf lo reescribe si lo lee sin errores; MuPDF.js reconstruye el
+índice y guarda una copia limpia; pdf-lib lo lee objeto
 por objeto sin hacer caso del índice dañado; si se perdió el final (descarga a medias), se buscan las
 páginas sueltas —también dentro de los flujos de objetos comprimidos— y se les arma catálogo y árbol
 de páginas nuevos (se quitan las que perdieron su contenido); al final, PDF.js dibuja cada página y
 se arma un PDF de imágenes. Ojo: el qpdf compilado para el navegador no reconstruye archivos dañados
-(sin manejo de excepciones se detiene en el primer error), por eso existe el reconstructor propio.
+(sin manejo de excepciones se detiene en el primer error), por eso siguen MuPDF y el reconstructor propio.
 
 ## Llenar formularios
 
@@ -89,8 +90,8 @@ deja referencias a los campos borrados en `Annots`; se limpian). Los XFA dinámi
 ## Sacar imágenes
 
 Recorre los recursos de cada página (y de sus Form XObjects). Los JPG salen tal cual (sus bytes);
-gris, RGB, CMYK, paleta, 1–16 bits, máscaras y SMask se decodifican y salen en PNG. JBIG2 y CCITT
-(escaneos en blanco y negro) no: para esos, «PDF a imágenes».
+gris, RGB, CMYK, paleta, 1–16 bits, máscaras y SMask se decodifican y salen en PNG. Las que
+no se pueden decodificar así, como JBIG2 y CCITT (escaneos en blanco y negro), las saca MuPDF.js en PNG.
 
 ## PDF a Word
 
@@ -99,12 +100,17 @@ cursiva). Se juntan en renglones en el orden del PDF y los renglones en párrafo
 cambio de tamaño, renglón corto con punto, título en negrita, viñetas, sangría francesa de listas);
 se detectan centrado, justificado, títulos y se quitan encabezados y pies repetidos. Las imágenes
 se recortan de la hoja dibujada en el lugar que dice la lista de operaciones. El .docx se escribe a
-mano (XML de Word en un .zip sin comprimir). Tablas y columnas salen como párrafos.
+mano (XML de Word en un .zip sin comprimir). Las tablas con bordes dibujados salen
+como tablas editables, también con celdas combinadas (`lib/tablas-word.mjs`). Las tablas sin bordes y las
+columnas salen como párrafos.
 
 ## Borrar de verdad (Editar PDF)
 
-La hoja con recuadros «■ Borrar de verdad» se vuelve imagen (200 ppp) con los recuadros negros, y se
-le pone invisible el texto que quedó fuera (para buscar y copiar). Luego se quitan del archivo todos
+MuPDF.js quita del archivo el texto, los dibujos cubiertos por completo y la parte de las imágenes que quedan bajo los recuadros
+«■ Borrar de verdad», y los deja en negro. El resto de la hoja sigue siendo texto normal.
+
+Si MuPDF falla con ese archivo, se usa el respaldo: la hoja se vuelve imagen (200 ppp) con los recuadros
+negros, y se le pone invisible el texto que quedó fuera (para buscar y copiar). Luego se quitan del archivo todos
 los objetos que ya nadie usa (la hoja vieja, su texto, fuentes e imágenes) y las referencias a la
 hoja vieja (marcadores) pasan a la nueva.
 
@@ -270,16 +276,16 @@ Si falta `TURNSTILE_SECRET`, el Worker omite Turnstile y permite el modo de prue
 El pase dura una hora. Turnstile se abre en una ventana separada porque la app usa COEP.
 Al terminar, esa ventana vuelve al origen de la app y entrega el token por BroadcastChannel.
 
-Se aplican límites por IP de 10 solicitudes por minuto para HTML y firmas, y 30 para IA.
-Los topes diarios son 25 conversiones HTML, 350 operaciones de firmas y 200 000 unidades de IA
+Se aplican límites por IP de 10 solicitudes por minuto para HTML, firmas y pases, y 60 para IA.
+Los topes diarios son 50 conversiones HTML, 350 operaciones de firmas, 1500 pases y 200 000 unidades de IA
 basadas en caracteres y el costo por operación. Los contadores usan Durable Objects con SQLite
 y se reinician a medianoche UTC. Las escrituras de KV se reservan para los archivos de firmas.
 
 ### Datos y caducidad
 
 - **HTML a PDF.** Envía la URL pública o el contenido del archivo HTML y las opciones. El Worker
-  procesa la página en Browser Rendering con JavaScript desactivado. Un archivo HTML puede usar
-  recursos incrustados. La app no guarda la entrada ni el PDF después de la conversión.
+  procesa la página en Browser Rendering: las direcciones, con JavaScript; los archivos (hasta 10 MB),
+  sin JavaScript y solo con sus recursos incrustados. La app no guarda la entrada ni el PDF después de la conversión.
 - **Pedir firmas.** El PDF, el nombre y el mensaje viajan en un bloque AES-GCM de 256 bits cifrado
   en el navegador. Cloudflare KV guarda el original y el firmado con el mismo vencimiento,
   siete días después de crear la solicitud. Un Durable Object coordina las subidas y guarda el

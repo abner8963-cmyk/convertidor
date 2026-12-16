@@ -1,7 +1,7 @@
 # CLAUDE.md: contexto de Navaja PDF
 
-Estado al 2026-12-15 (service worker `VERSION` 42, commit `07e4e39`). Al terminar un cambio importante, actualiza este archivo.
-Otros documentos: `README.md` (cómo funciona cada pieza y licencias; tiene partes viejas, ver §5), `PLAN.md` (fases y lista de repos por probar) y `pruebas/*.md` (mediciones).
+Estado al 2026-12-15 (service worker `VERSION` 43). Al terminar un cambio importante, actualiza este archivo.
+Otros documentos: `README.md` (cómo funciona cada pieza y licencias), `PLAN.md` (fases y lista de repos por probar) y `pruebas/*.md` (mediciones).
 
 > El repo es **público** y GitHub Pages sirve también los `.md`. No escribas aquí claves, datos personales ni nombres de archivos privados.
 
@@ -39,7 +39,7 @@ HTML, CSS y JavaScript sin framework, sin npm y sin empaquetador en el sitio. La
 | `lib/tablas-word.mjs` | Tablas con bordes para PDF a Word. |
 | `lib/fase4/` | Worker con Ghostscript (PDF/A), ONNX Runtime 1.22, MODNet, ISNet, Real-ESRGAN y YuNet. |
 | `lib/` (resto) | pdf-lib 1.17.1 **con parche**, PDF.js 4.10.38, qpdf WASM, libheif, codificador HEIC, Bergamot, jSquash/OxiPNG, Comlink. |
-| `servidor/` | Worker `navaja-api`: `index.js` (rutas, pase, cuotas), `html.js`, `firmas.js`, `ia.js`, `comun.js`. |
+| `servidor/` | Worker `navaja-api`, en `servidor/src/`: `index.js` (rutas, pase, cuotas), `html.js`, `firmas.js`, `ia.js`, `comun.js`. |
 | `pruebas/` | Pruebas (`*test*`), bancos de medición (`*-banco.ts`) e informes. |
 
 `.prueba-ocr/`, `.prueba-imagen/`, `.prueba-word/` y `.build-*/` son carpetas locales con material privado o temporal, excluidas en `.git/info/exclude` (no en `.gitignore`). En un clon nuevo no existen. **Nunca las subas.**
@@ -135,8 +135,6 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 - «Tapar» y «Recortar» solo esconden: el contenido sigue en el archivo. Para eliminarlo es «Borrar de verdad».
 
 **Deuda técnica**
-- **Texto público equivocado** en `generar.py` (ayuda de HTML a PDF): dice 2 MB y «sin ejecutar JavaScript»; lo real es 10 MB y las URL sí lo ejecutan.
-- **README atrasado**: JavaScript y límites de HTML (25/día) e IA (30/min), imágenes JBIG2/CCITT y griego «no soportados», tablas de Word como párrafos, y Reparar/Borrar sin mencionar MuPDF.
 - `PLAN.md` no marca como hechos Traducir sin internet, resumen por frases, Comlink, jSquash, tablas de Word ni ISNet. Vale lo que dice este archivo.
 - `app.js` es un solo archivo muy grande.
 - No hay CI ni pruebas de interfaz en el repo; `deno test` cubre módulos, no las pantallas.
@@ -147,14 +145,13 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 
 No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se construyen solas.
 
-1. Corregir los textos equivocados de §5 (ayuda de HTML a PDF y README).
-2. Probar en celular lo listado en §5. El dueño decidió dejarlo para después de pulir la versión de computadora.
-3. Mejorar HTML a PDF (partes que se pierden).
-4. Calidad con 20–30 archivos reales y mejoras de OCR.
-5. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir; resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
-6. Repos por probar, uno por uno: pdf-lib de Cantoo → EmbedPDF → UpscalerJS → human → PptxGenJS/turndown → StreamSaver. También jscanify para Escanear.
-7. Fase 6, lanzamiento: ícono propio, privacidad y contacto, inglés, dominio (pensado `navajapdf.me`), estadísticas sin cookies, donaciones, Play Store (TWA).
-8. Más adelante: MuPDF en más herramientas, «Limpiar PDF», quitar datos ocultos de fotos, firma con certificado (e.firma), docling/marker en el Space, web-llm.
+1. Probar en celular lo listado en §5. El dueño decidió dejarlo para después de pulir la versión de computadora.
+2. Mejorar HTML a PDF (partes que se pierden).
+3. Calidad con 20–30 archivos reales y mejoras de OCR.
+4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir; resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
+5. Repos por probar, uno por uno: pdf-lib de Cantoo → EmbedPDF → UpscalerJS → human → PptxGenJS/turndown → StreamSaver. También jscanify para Escanear.
+6. Fase 6, lanzamiento: ícono propio, privacidad y contacto, inglés, dominio (pensado `navajapdf.me`), estadísticas sin cookies, donaciones, Play Store (TWA).
+7. Más adelante: MuPDF en más herramientas, «Limpiar PDF», quitar datos ocultos de fotos, firma con certificado (e.firma), docling/marker en el Space, web-llm.
 
 ## 7. Convenciones y decisiones
 

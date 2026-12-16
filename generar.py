@@ -338,10 +338,10 @@ NUBE = {"html-a-pdf", "pedir-firmas-pdf", "traducir-pdf", "resumir-pdf"}
 PAGINAS += [
     ("html-a-pdf", "html-a-pdf", "HTML a PDF",
      "Convierte una página web pública o un archivo HTML en PDF. Elige tamaño, orientación, márgenes y fondo.",
-     ["Pega la dirección de la página o elige un archivo .html de hasta 2 MB.",
+     ["Pega la dirección de la página o elige un archivo .html de hasta 10 MB.",
       "Ajusta las opciones y presiona Convertir a PDF.", "Descarga el PDF o elige Seguir con…"],
      [("¿Qué se manda al servidor?", "La dirección o el HTML y las opciones se mandan a Cloudflare Browser Rendering. Navaja PDF no guarda el PDF ni la entrada después de la conversión."),
-      ("¿Por qué faltan partes de la página?", "Se convierte el HTML público sin ejecutar JavaScript. Los archivos .html solo usan recursos que traigan incluidos.")]),
+      ("¿Por qué faltan partes de la página?", "Si pegas una dirección, la página se abre con JavaScript, pero puede faltar lo que pide iniciar sesión, lo que tarda mucho en cargar y los avisos o botones flotantes, que se quitan para que no tapen el texto. Si eliges un archivo .html, se convierte sin JavaScript y solo con las imágenes y estilos que traiga incluidos.")]),
     ("pedir-firmas-pdf", "pedir-firmas-pdf", "Pedir firmas",
      "Pide a otra persona que firme un PDF y recoge el resultado con un enlace.",
      ["Elige el PDF y, si quieres, escribe un mensaje.",
