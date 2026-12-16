@@ -135,7 +135,6 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 - «Tapar» y «Recortar» solo esconden: el contenido sigue en el archivo. Para eliminarlo es «Borrar de verdad».
 
 **Deuda técnica**
-- `PLAN.md` no marca como hechos Traducir sin internet, resumen por frases, Comlink, jSquash, tablas de Word ni ISNet. Vale lo que dice este archivo.
 - `app.js` es un solo archivo muy grande.
 - No hay CI ni pruebas de interfaz en el repo; `deno test` cubre módulos, no las pantallas.
 - El repo pesa mucho (~500 MB de historial y ~480 MB de binarios). Cada versión nueva de un binario lo engorda para siempre.

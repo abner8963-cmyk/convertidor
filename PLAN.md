@@ -1,6 +1,6 @@
 # Plan de Navaja PDF (2026-11-19)
 
-Ya hecho: 24 herramientas, una página por herramienta para Google (generar.py), nombre Navaja PDF.
+Al empezar: 24 herramientas, una página por herramienta para Google (generar.py), nombre Navaja PDF. Al 2026-12-15: 38 herramientas.
 
 ## Fase 1 — Tanda rápida (sin servidor) ✅ HECHA 2026-11-19
 1. Recortar PDF (márgenes o una zona; CropBox con pdf-lib)
@@ -39,8 +39,8 @@ Ya hecho: 24 herramientas, una página por herramienta para Google (generar.py),
 
 ## Fase 5b — Sin depender de Cloudflare (acordado 2026-12-01)
 HTML a PDF sigue con Cloudflare. Traducir, Resumir y Pedir firmas en este orden de respaldo: 1) en el dispositivo sin internet → 2) Space propio en Hugging Face → 3) Cloudflare.
-34. Traducir sin internet (Opus-MT con transformers.js, modelos en caché)
-35. Resumir sin internet: resumen extractivo (sin modelo); opcional modelo chico en el navegador
+34. Traducir sin internet ✅ (motor Bergamot y modelos de Firefox en vez de Opus-MT; español, inglés, portugués, francés, alemán e italiano)
+35. Resumir sin internet: resumen por frases, sin modelo ✅ · modelo local de ~1 GB (wllama): pospuesto
 36. Pedir firmas por archivo cifrado (WhatsApp/correo), sin servidor
 37. Space de Hugging Face: traducir (NLLB/Opus-MT) y luego resumir, como respaldo antes de Cloudflare
 
@@ -50,7 +50,7 @@ HTML a PDF sigue con Cloudflare. Traducir, Resumir y Pedir firmas en este orden 
 31. Estadísticas sin cookies (Cloudflare) · 32. Donaciones
 33. Play Store: TWA con PWABuilder, cuenta 25 USD, prueba cerrada 12 personas × 14 días, assetlinks.json
 
-Pendiente del usuario: probar en el celular Firmar, Editar, OCR y Proteger.
+Pendiente del usuario: probar en el celular Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir y Quitar fondo.
 
 ## Repos de GitHub para mejorar Navaja (verificados con la API de GitHub el 2026-12-01)
 Licencia · estrellas · último cambio. Revisar peso y API antes de usar.
@@ -85,15 +85,15 @@ Licencia · estrellas · último cambio. Revisar peso y API antes de usar.
 - qpdf/qpdf — Apache-2.0 · 5.6k — ya en uso; recompilar con excepciones → 18a
 
 ### Orden de pruebas (solo los que mejoran herramientas existentes; de mayor a menor mejora)
-1. mupdf.js — Reparar, Editar (tapar de verdad), Sacar imágenes (incl. JBIG2/CCITT), extracción de texto para PDF a Word/Markdown/Traducir
-2. scribe.js + jscanify — OCR, Leer texto, Escanear documento
-3. mozilla/translations — Traducir PDF sin internet
-4. comlink — velocidad y botón cancelar en todas las herramientas pesadas
-5. jSquash — Comprimir imagen y Comprimir PDF
-6. wllama — Resumir PDF sin internet
-7. pdf2docx + Pyodide — PDF a Word (pesado; probar si vale la descarga)
-8. background-removal-js — Quitar fondo (comparar contra MODNet)
-9. cantoo pdf-lib — menos errores en Unir/Dividir/Organizar/Editar
+1. mupdf.js — Reparar, Editar (tapar de verdad), Sacar imágenes (incl. JBIG2/CCITT), extracción de texto para PDF a Word/Markdown/Traducir → ✅ integrado en Reparar, Borrar de verdad y Sacar imágenes; falta probar la extracción de texto
+2. scribe.js + jscanify — OCR, Leer texto, Escanear documento → scribe.js medido y descartado (peor español a 150/300 ppp, +16.6 MB); se agregaron griego y hebreo con Tesseract; jscanify sin probar
+3. mozilla/translations — Traducir PDF sin internet → ✅ integrado
+4. comlink — velocidad y botón cancelar en todas las herramientas pesadas → ✅ integrado en Unir, Dividir, Organizar, Números, Marca de agua, Comprimir PDF y Comprimir imagen; faltan las demás
+5. jSquash — Comprimir imagen y Comprimir PDF → ✅ solo OxiPNG, en el nivel «Mucho»; MozJPEG y WebP descartados (pruebas/jsquash.md)
+6. wllama — Resumir PDF sin internet → pospuesto; en su lugar, resumen por frases ✅
+7. pdf2docx + Pyodide — PDF a Word (pesado; probar si vale la descarga) → medido y descartado (41 MB, 13–52 veces más lento); tablas con bordes hechas con código propio ✅ (pruebas/tablas-word.md)
+8. background-removal-js — Quitar fondo (comparar contra MODNet) → ✅ su modelo ISNet quedó como opción «Objetos»; MODNet sigue en «Personas» (pruebas/quitar-fondo.md)
+9. cantoo pdf-lib — menos errores en Unir/Dividir/Organizar/Editar ← sigue
 10. EmbedPDF — miniaturas y vistas más rápidas
 11. UpscalerJS — Mejorar foto (comparar contra Real-ESRGAN)
 12. human — Difuminar caras (comparar contra YuNet)
