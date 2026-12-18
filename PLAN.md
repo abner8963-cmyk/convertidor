@@ -83,6 +83,9 @@ Licencia · estrellas · último cambio. Revisar peso y API antes de usar.
 - Stirling-Tools/Stirling-PDF — MIT + partes de pago · 98k — referencia de funciones (servidor Java)
 - py-pdf/sample-files — CC-BY-SA-4.0 · 91 · 2026-11 — PDFs de prueba → pendiente 15
 - qpdf/qpdf — Apache-2.0 · 5.6k — ya en uso; recompilar con excepciones → 18a
+- firecrawl/anydoc — MIT · 24k · 2026-11 — Word/Excel/PowerPoint/OpenDocument/RTF/EPUB/CSV/PDF a Markdown en Rust, con versión WASM local (@firecrawl/anydoc-wasm, ~6.7 MB sin comprimir); NO usar su OCR «hosted» (sube el archivo a Firecrawl) → PDF a Markdown y herramienta nueva «Documentos a Markdown»
+- pdfme/pdfme — MIT · 5.2k · 2026-12 — plantillas y formularios PDF en el navegador → Llenar formularios y herramienta nueva «Documentos en serie» (una plantilla + lista de datos)
+- ffmpegwasm/ffmpeg.wasm — MIT · 18k · 2026-09 — FFmpeg en el navegador (@ffmpeg/core 0.12.10, paquete de 65 MB sin comprimir: cargarlo solo al usar la herramienta) → herramientas nuevas de audio y video (convertir, recortar, extraer audio, comprimir)
 
 ### Orden de pruebas (solo los que mejoran herramientas existentes; de mayor a menor mejora)
 1. mupdf.js — Reparar, Editar (tapar de verdad), Sacar imágenes (incl. JBIG2/CCITT), extracción de texto para PDF a Word/Markdown/Traducir → ✅ integrado en Reparar, Borrar de verdad y Sacar imágenes; falta probar la extracción de texto
@@ -99,6 +102,9 @@ Licencia · estrellas · último cambio. Revisar peso y API antes de usar.
 12. human — Difuminar caras (comparar contra YuNet)
 13. PptxGenJS / turndown — PDF a PowerPoint / Markdown, si lo actual se queda corto
 14. StreamSaver — guardar archivos enormes en el celular
+15. anydoc (WASM) — PDF a Markdown (comparar contra lo actual); si gana, también herramienta nueva «Word/Excel/PowerPoint/EPUB a Markdown» (agregado 2026-12-17)
+16. pdfme — Llenar formularios (comparar contra pdf-lib actual); si gana, también herramienta nueva «Documentos en serie» (agregado 2026-12-17)
+17. ffmpeg.wasm — herramientas nuevas de audio y video (Navaja hoy no tiene); medir peso, velocidad y memoria en el celular antes de integrar (agregado 2026-12-17)
 Banco de pruebas para todas: py-pdf/sample-files + los archivos reales del pendiente 15.
 
 ### Para después (también se pueden integrar; herramientas nuevas, servidor o respaldo)
