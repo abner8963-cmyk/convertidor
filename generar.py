@@ -168,7 +168,7 @@ PAGINAS = [
     ("difuminar-caras", "difuminar-caras", "Difuminar caras",
      "Detecta rostros con YuNet y permite corregir los recuadros antes de difuminar o pixelar.",
      ["Elige tus fotos y detecta las caras.", "Revisa cada foto y agrega o quita recuadros.", "Ajusta el efecto y guarda los PNG."],
-     [("¿Cuándo revisar los recuadros?", "En todas las imágenes, en especial cuando hay caras pequeñas, de perfil o parcialmente cubiertas.")]),
+     [("¿Cuándo revisar los recuadros?", "YuNet también busca caras pequeñas por partes en fotos de más de 640 px de lado largo. Revisa los recuadros antes de guardar, sobre todo si hay caras de perfil o parcialmente cubiertas.")]),
     ("marca-de-agua-imagen", "marcaimagen", "Marca de agua en imágenes",
      "Agrega un texto o logo a tus fotos JPG, PNG, WebP o HEIC en el navegador y conserva el formato de salida.",
      ["Elige las imágenes.", "Ajusta la marca en la vista previa.", "Descarga las fotos marcadas."],

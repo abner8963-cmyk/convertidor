@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8">
+  <title>Banco de detección de caras</title>
+  <script type="module">
+  const base = "/.build-human/";
+  const ahora = () => performance.now();
+  const memoria = () => performance.memory?.usedJSHeapSize;
+  window.medir = async (metodo, lado, cantidad, desde = 0) => {
+    if (!crossOriginIsolated) throw Error("Falta aislamiento");
+    // La segunda resolución es una submuestra de velocidad.
+    if (lado === 1600 && metodo !== "Y") {
+      cantidad = Math.min(cantidad, 24);
+    }
+    if (
+      metodo.includes("_") && !metodo.includes("wasm") &&
+      !["base_0", "front_0"].includes(metodo)
+    ) cantidad = Math.min(cantidad, 12);
+    const archivos = [];
+    const cache = await caches.open("entradas-" + lado);
+    for (let i = desde; i < desde + cantidad; i++) {
+      const clave = base + i + ".jpg";
+      const guardada = await cache.match(clave);
+      if (guardada) {
+        archivos.push(await guardada.blob());
+        continue;
+      }
+      const original = await (await fetch(base + i + ".jpg")).blob();
+      const foto = await createImageBitmap(original, {
+        imageOrientation: "from-image",
+      });
+      const escala = lado / Math.max(foto.width, foto.height);
+      const lienzo = new OffscreenCanvas(
+        Math.round(foto.width * escala),
+        Math.round(foto.height * escala),
+      );
+      lienzo.getContext("2d").drawImage(foto, 0, 0, lienzo.width, lienzo.height);
+      foto.close();
+      archivos.push(
+        i === 162 ? original : await lienzo.convertToBlob({ type: "image/png" }),
+      );
+      await cache.put(clave, new Response(archivos[i - desde]));
+    }
+    const inicio = ahora(), antes = memoria();
+    if (metodo.startsWith("Y")) {
+      const worker = new Worker("/lib/fase4/worker.js?" + metodo, {
+        type: "module",
+      });
+      const marcas = [];
+      const datos = await new Promise((resolve, reject) => {
+        worker.onerror = (e) => reject(Error(e.message));
+        worker.onmessage = ({ data }) => {
+          if (data.error) reject(Error(data.error));
+          // Solo el primer aviso de cada foto inicia el cronómetro.
+          if (data.texto?.startsWith("Imagen " + (marcas.length + 1) + " de ")) {
+            marcas.push(ahora());
+          }
+          if (data.valor) resolve(data.valor);
+        };
+        worker.postMessage({ tipo: "caras", archivos, opciones: {} });
+      });
+      worker.terminate();
+      if (datos.errores.length || marcas.length !== cantidad) {
+        throw Error(JSON.stringify(datos.errores));
+      }
+      return {
+        carga: marcas[0] - inicio,
+        backend: "wasm",
+        antes,
+        despues: memoria(),
+        filas: datos.resultados.map(({ regiones, i, w, h }) => ({
+          w,
+          h,
+          ms: (marcas[i + 1] ?? ahora()) - marcas[i],
+          cajas: regiones.map((r) => [r.x, r.y, r.w, r.h, r.score]),
+        })),
+      };
+    }
+    const { Human } = await import(base + "package/dist/human.esm.js");
+    const [modelo, giro, motor, escala] = metodo.split("_");
+    const apagar = (nombres) =>
+      Object.fromEntries(nombres.split(" ").map((k) => [k, { enabled: false }]));
+    const human = new Human({
+      ...(motor ? { backend: motor } : {}),
+      modelBasePath: base + "package/models/",
+      wasmPath: base + "wasm/",
+      cacheModels: false,
+      cacheSensitivity: 0,
+      ...apagar("body hand object gesture segmentation"),
+      filter: { enabled: false, return: false, autoBrightness: false },
+      face: {
+        enabled: true,
+        ...apagar("mesh attention iris emotion description antispoof liveness"),
+        detector: {
+          modelPath: ["full", "short"].includes(modelo)
+            ? "facemesh-detection-" + modelo + ".json"
+            : "blazeface" + (modelo === "base" ? "" : "-" + modelo) +
+              ".json",
+          scale: escala ? Number(escala) : 1.4,
+          rotation: giro === "1",
+          maxDetected: 500,
+          skipFrames: 0,
+          skipTime: 0,
+        },
+      },
+    });
+    await human.load();
+    const carga = ahora() - inicio, filas = [];
+    for (const archivo of archivos) {
+      const t = ahora();
+      const foto = await createImageBitmap(archivo, {
+        imageOrientation: "from-image",
+      });
+      const w = foto.width, h = foto.height;
+      const lienzo = document.createElement("canvas");
+      lienzo.width = w;
+      lienzo.height = h;
+      lienzo.getContext("2d").drawImage(foto, 0, 0);
+      foto.close();
+      const r = await human.detect(lienzo);
+      if (r.error) throw Error(r.error);
+      filas.push({
+        w,
+        h,
+        ms: ahora() - t,
+        cajas: r.face.map((f) => {
+          const [x, y, a, b] = f.box;
+          return [x / w, y / h, a / w, b / h, f.boxScore];
+        }),
+      });
+    }
+    return {
+      carga,
+      filas,
+      backend: human.tf.getBackend(),
+      antes,
+      despues: memoria(),
+    };
+  };
+  </script>
+</html>

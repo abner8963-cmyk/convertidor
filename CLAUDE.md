@@ -1,6 +1,6 @@
 # CLAUDE.md: contexto de Navaja PDF
 
-Estado al 2026-12-15 (service worker `VERSION` 43). Al terminar un cambio importante, actualiza este archivo.
+Estado al 2026-12-17 (service worker `VERSION` 44). Al terminar un cambio importante, actualiza este archivo.
 Otros documentos: `README.md` (cómo funciona cada pieza y licencias), `PLAN.md` (fases y lista de repos por probar) y `pruebas/*.md` (mediciones).
 
 > El repo es **público** y GitHub Pages sirve también los `.md`. No escribas aquí claves, datos personales ni nombres de archivos privados.
@@ -110,7 +110,7 @@ Las 38 están publicadas. Se probaron en Chrome de escritorio al hacerlas; en el
 - **Editar y firmar**: editar (texto, formas, dibujo, imagen, borrar de verdad), firmar con firma dibujada o de foto, llenar formularios, números de página, marca de agua, pedir firmas ☁.
 - **Optimizar y seguridad**: comprimir, reparar, proteger (AES-256), quitar contraseña.
 - **Texto**: OCR (español, inglés, griego antiguo, hebreo; repara PDF con texto roto), escanear documento, traducir, resumir.
-- **Imágenes**: comprimir, cambiar tamaño, recortar, convertir (incluye HEIC), girar, marca de agua, quitar fondo (Personas/Objetos), mejorar foto, difuminar caras.
+- **Imágenes**: comprimir, cambiar tamaño, recortar, convertir (incluye HEIC), girar, marca de agua, quitar fondo (Personas/Objetos), mejorar foto, difuminar caras. YuNet revisa la foto completa y, si el lado largo supera 640 px, también las cuatro esquinas (56 % del ancho y alto).
 - **Generales**: «Seguir con…» otra herramienta, recibir archivos desde «Compartir» en Android, instalación como app, Cancelar en las herramientas pesadas.
 
 Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cloudflare con permiso. Resumir usa por defecto «Frases importantes», sin internet; «Con IA» intenta Chrome → Cloudflare con permiso.
@@ -123,6 +123,7 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 - Reparar texto roto con griego o hebreo no se ha probado en el navegador.
 
 **Errores y límites conocidos**
+- Difuminar caras puede omitir rostros y marcar otras zonas. Revisa los recuadros antes de guardar (medición en `pruebas/caras.md`).
 - HTML a PDF pierde partes de algunas páginas. El plan gratis permite pocos navegadores por minuto (error 429). Con un archivo `.html` hay respaldo local por impresión; con una URL, no. Los archivos `.html` se convierten sin JavaScript; las URL, con JavaScript.
 - OCR: malo a 72 ppp (~25 % de error), confunde «IV» con «1V», lee mal el hebreo con puntos vocálicos, y la reparación de texto a veces cambia letras correctas.
 - PDF a Word: las tablas sin bordes y las columnas salen como párrafos.
@@ -148,7 +149,7 @@ No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se constr
 2. Mejorar HTML a PDF (partes que se pierden).
 3. Calidad con 20–30 archivos reales y mejoras de OCR.
 4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir; resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
-5. Repos por probar, uno por uno: pdf-lib de Cantoo → EmbedPDF → UpscalerJS → human → PptxGenJS/turndown → StreamSaver. También jscanify para Escanear.
+5. Repos: pdf-lib de Cantoo, EmbedPDF, UpscalerJS y human se midieron el 2026-12-17 y no se integraron (solo `pruebas/caras.md` está en `main`; de human salió la búsqueda por recortes de Difuminar caras). Quedan PptxGenJS/turndown y StreamSaver, de poco valor, y jscanify para Escanear. Otra mejora medida: miniaturas de Organizar con MuPDF.
 6. Fase 6, lanzamiento: ícono propio, privacidad y contacto, inglés, dominio (pensado `navajapdf.me`), estadísticas sin cookies, donaciones, Play Store (TWA).
 7. Más adelante: MuPDF en más herramientas, «Limpiar PDF», quitar datos ocultos de fotos, firma con certificado (e.firma), docling/marker en el Space, web-llm.
 
