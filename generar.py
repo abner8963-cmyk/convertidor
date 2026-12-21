@@ -340,7 +340,7 @@ PAGINAS += [
      "Convierte una página web pública o un archivo HTML en PDF. Elige tamaño, orientación, márgenes y fondo.",
      ["Pega la dirección de la página o elige un archivo .html de hasta 10 MB.",
       "Ajusta las opciones y presiona Convertir a PDF.", "Descarga el PDF; con un archivo .html, elige «Guardar como PDF» en la ventana de impresión."],
-     [("¿Qué se manda al servidor?", "Si pegas una dirección, se manda con las opciones a un servidor de Navaja PDF en Hugging Face, que abre la página y devuelve el PDF; no se guarda nada. Si llega a su límite o no responde, se usa como respaldo Cloudflare Browser Rendering. Si tampoco está disponible, te explicamos cómo guardarla con «Imprimir → Guardar como PDF» de tu navegador. Un archivo .html no sale de tu equipo: se abre la ventana de impresión de tu navegador."),
+     [("¿Qué se manda al servidor?", "Si pegas una dirección, se manda con las opciones a Cloudflare Browser Rendering, que abre la página y devuelve el PDF; Navaja PDF no guarda nada. Si el servicio no está disponible, te explicamos cómo guardarla con «Imprimir → Guardar como PDF» de tu navegador. Un archivo .html no sale de tu equipo: se abre la ventana de impresión de tu navegador."),
       ("¿Por qué faltan partes de la página?", "Si pegas una dirección, la página se abre con JavaScript, pero puede faltar lo que pide iniciar sesión, lo que tarda mucho en cargar y los avisos o botones flotantes, que se quitan para que no tapen el texto. Si eliges un archivo .html, se convierte sin JavaScript y solo con las imágenes y estilos que traiga incluidos.")]),
     ("pedir-firmas-pdf", "pedir-firmas-pdf", "Pedir firmas",
      "Pide a otra persona que firme un PDF y recoge el resultado con un enlace.",

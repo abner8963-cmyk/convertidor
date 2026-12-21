@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Revisa que una dirección apunte a un sitio público (lo usan el Worker y el Space).
+// Revisa que una dirección apunte a un sitio público para HTML a PDF.
 import ipaddr from "ipaddr.js";
 import { error } from "./comun.js";
 

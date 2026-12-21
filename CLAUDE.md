@@ -12,8 +12,7 @@ Otros documentos: `README.md` (cómo funciona cada pieza y licencias), `PLAN.md`
 - Repo: `abner8963-cmyk/convertidor` (el nombre viejo del proyecto era «Convertidor»; las cachés y URLs todavía lo usan).
 - Sitio principal: https://convertidor.abner8963.workers.dev/ (Cloudflare)
 - Copia: https://abner8963-cmyk.github.io/convertidor/ (GitHub Pages)
-- API: https://navaja-api.abner8963.workers.dev (traducir, resumir y pedir firmas ☁; respaldo de HTML a PDF)
-- HTML a PDF por URL: Space de Hugging Face `4bn3r12/navaja-html` (https://4bn3r12-navaja-html.hf.space), código en `servidor/space/`.
+- API: https://navaja-api.abner8963.workers.dev (solo para las herramientas ☁; HTML a PDF solo con URL)
 - Licencia: AGPL-3.0-or-later.
 
 ## 2. Stack y estructura
@@ -40,7 +39,7 @@ HTML, CSS y JavaScript sin framework, sin npm y sin empaquetador en el sitio. La
 | `lib/tablas-word.mjs` | Tablas con bordes para PDF a Word. |
 | `lib/fase4/` | Worker con Ghostscript (PDF/A), ONNX Runtime 1.22, MODNet, ISNet, Real-ESRGAN y YuNet. |
 | `lib/` (resto) | pdf-lib 1.17.1 **con parche**, PDF.js 4.10.38, qpdf WASM, libheif, codificador HEIC, Bergamot, jSquash/OxiPNG, Comlink. |
-| `servidor/` | Worker `navaja-api`, en `servidor/src/`: `index.js` (rutas, pase, cuotas), `html.js` (y `html-pagina.js`, lo que corre sobre la página; lo usa también `pruebas/html-banco.ts`), `firmas.js`, `ia.js`, `comun.js`, `url-publica.js` (revisa que una URL sea pública). `servidor/space/`: servidor Deno + Chromium del Space de HTML a PDF (`main.js`, `Dockerfile`, `README.md` con la ficha del Space). |
+| `servidor/` | Worker `navaja-api`, en `servidor/src/`: `index.js` (rutas, pase, cuotas), `html.js` (y `html-pagina.js`, lo que corre sobre la página; lo usa también `pruebas/html-banco.ts`), `firmas.js`, `ia.js`, `comun.js`, `url-publica.js` (revisa que una URL sea pública). |
 | `pruebas/` | Pruebas (`*test*`), bancos de medición (`*-banco.ts`) e informes. |
 
 `.prueba-ocr/`, `.prueba-imagen/`, `.prueba-word/` y `.build-*/` son carpetas locales con material privado o temporal, excluidas en `.git/info/exclude` (no en `.gitignore`). En un clon nuevo no existen. **Nunca las subas.**
@@ -77,12 +76,6 @@ deno run -A npm:wrangler@4 dev --local --port 8787 --var MODO_PRUEBAS:1
 - Como no hay build, **los archivos generados se suben al repo**.
 - Cloudflare acepta máximo 25 MiB por archivo; los más grandes se parten.
 - Para verificar: `curl -s <sitio>/sw.js | grep 'const VERSION'` en los dos sitios.
-
-### Space de HTML a PDF: se publica aparte, a mano
-
-Local: `cd servidor; CHROME=/usr/bin/google-chrome-stable deno run --config space/deno.json -A space/main.js` (puerto 7860; en localhost la app lo busca en `http://127.0.0.1:7860`).
-
-Para publicar, se arma una carpeta con `space/Dockerfile` y `space/README.md` en la raíz, `space/main.js` y `space/deno.json` en `space/`, y `src/comun.js`, `src/html-pagina.js` y `src/url-publica.js` en `src/`, y se sube al repo del Space con git y el token de Hugging Face del dueño (variable de entorno, nunca en el repo). Hugging Face construye la imagen. El Space gratis se duerme tras 48 h sin uso y despierta con la siguiente visita (tarda). Límites en `main.js`: por IP 6 por minuto y 60 por día; 1,500 por día en total; 2 a la vez. Los orígenes permitidos van en `ORIGENES` (variable del Space o la lista por defecto en `main.js`).
 
 ### API `navaja-api`: se publica aparte, a mano
 
@@ -125,13 +118,13 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 ## 5. A medias, errores conocidos y deuda
 
 **A medias**
-- Fase 5b (no depender de Cloudflare, por sus límites; decisión del dueño del 2026-12-21, HTML incluido): HTML a PDF usa Cloudflare solo de respaldo cuando el Space llega a su límite. Falta resumir con modelo local, pedir firmas sin servidor y quitar Cloudflare de traducir y resumir.
+- Fase 5b (no depender de Cloudflare, por sus límites; decisión del dueño del 2026-12-21, HTML incluido): HTML a PDF con archivo ya no usa Cloudflare; con URL se queda en Cloudflare (decisión del 2026-12-21: Hugging Face pide PRO para Docker y no hay otro servidor posible). Falta resumir con modelo local, pedir firmas sin servidor y quitar Cloudflare de traducir y resumir.
 - Sin probar en celular: Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir y Quitar fondo.
 - Reparar texto roto con griego o hebreo no se ha probado en el navegador.
 
 **Errores y límites conocidos**
 - Difuminar caras puede omitir rostros y marcar otras zonas. Revisa los recuadros antes de guardar (medición en `pruebas/caras.md`).
-- HTML a PDF: las tablas y el código anchos se encogen para caber (mínimo 50 %) y la hoja larga sale en una sola hoja (`pruebas/html-a-pdf.md`). Siguen: carruseles (solo la parte visible), tablas de más de ~1,350 px y sitios que tardan más de 20 s. Desde VERSION 47: un archivo `.html` se imprime en el navegador («Guardar como PDF», sin JavaScript); una URL va primero al Space, si llega a su límite (429) o no responde va a Cloudflare (`/api/html-a-pdf`, con pase y Turnstile) y, si tampoco, la app explica cómo imprimir la página desde el navegador.
+- HTML a PDF: las tablas y el código anchos se encogen para caber (mínimo 50 %) y la hoja larga sale en una sola hoja (`pruebas/html-a-pdf.md`). Siguen: carruseles (solo la parte visible), tablas de más de ~1,350 px y sitios que tardan más de 20 s. Desde VERSION 47 un archivo `.html` ya no usa Cloudflare: se imprime en el navegador («Guardar como PDF», sin JavaScript). Una URL sigue en Cloudflare; si se acaba el servicio o falla, la app explica cómo imprimir la página desde el navegador.
 - OCR: malo a 72 ppp (~25 % de error), confunde «IV» con «1V», lee mal el hebreo con puntos vocálicos, y la reparación de texto a veces cambia letras correctas.
 - PDF a Word: las tablas sin bordes y las columnas salen como párrafos.
 - PDF a Excel y Markdown: solo tablas simples. PowerPoint usa el tamaño de la primera página.
@@ -155,7 +148,7 @@ No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se constr
 1. Probar en celular lo listado en §5. El dueño decidió dejarlo para después de pulir la versión de computadora.
 2. HTML a PDF: arreglos en `servidor/src/html-pagina.js` (medidos en `pruebas/html-a-pdf.md`); el servidor `navaja-api` se publica aparte.
 3. Calidad con 20–30 archivos reales y mejoras de OCR.
-4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir; resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
+4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir (ojo: desde 2026-12 Hugging Face pide PRO para Spaces Gradio y Docker); resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
 5. Repos: la lista de `PLAN.md` quedó revisada el 2026-12-21; ninguno más se integró (informes en `pruebas/caras.md`, `anydoc.md` y `escanear.md`). Mejoras que salieron y faltan: en PDF a Markdown, títulos «1. Ingresos», no perder la primera y última fila de tablas sin bordes y quitar títulos hechos de fórmulas; en Escanear, buscar la hoja por bordes cuando el fondo es claro. ffmpeg.wasm queda para herramientas nuevas de audio y video.
 6. Fase 6, lanzamiento: ícono propio, privacidad y contacto, inglés, dominio (pensado `navajapdf.me`), estadísticas sin cookies, donaciones, Play Store (TWA).
 7. Más adelante: MuPDF en más herramientas, «Limpiar PDF», quitar datos ocultos de fotos, firma con certificado (e.firma), docling/marker en el Space, web-llm.
@@ -191,7 +184,7 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 
 **Decisiones y por qué**
 - **Todo local por defecto**: la privacidad es el sentido de la app. Lo que sale del equipo lleva «☁» y pide permiso.
-- **No depender de Cloudflare** (2026-12-21): tiene límites. Orden: equipo → servidor propio (Space de Hugging Face) → Cloudflare solo cuando el Space llega a su límite → explicar cómo hacerlo con el navegador. HTML a PDF por URL necesita un navegador real en un servidor, por eso usa el Space con Chromium.
+- **No depender de Cloudflare** (2026-12-21): tiene límites. Orden: equipo → Space de Hugging Face (solo si no pide PRO) → Cloudflare → explicar cómo hacerlo con el navegador. HTML a PDF por URL se queda en Cloudflare: necesita un navegador real en un servidor, Hugging Face ya pide PRO para Docker y el dueño descartó Oracle, Google Cloud, Render/Koyeb y pagar.
 - **Dos sitios**: algunas redes móviles no llegan a GitHub Pages por IPv4; Cloudflare sí responde.
 - **COOP/COEP**: LibreOffice y los hilos de ONNX necesitan `SharedArrayBuffer`. Por eso Turnstile se abre en otra ventana y todo recurso se sirve desde el mismo origen.
 - **AGPL-3.0**: permite usar Ghostscript y MuPDF. El codificador HEIC usa Kvazaar (BSD) y no x265 (GPL).
