@@ -1,6 +1,6 @@
 # CLAUDE.md: contexto de Navaja PDF
 
-Estado al 2026-12-17 (service worker `VERSION` 44). Al terminar un cambio importante, actualiza este archivo.
+Estado al 2026-12-21 (service worker `VERSION` 45). Al terminar un cambio importante, actualiza este archivo.
 Otros documentos: `README.md` (cómo funciona cada pieza y licencias), `PLAN.md` (fases y lista de repos por probar) y `pruebas/*.md` (mediciones).
 
 > El repo es **público** y GitHub Pages sirve también los `.md`. No escribas aquí claves, datos personales ni nombres de archivos privados.
@@ -33,7 +33,7 @@ HTML, CSS y JavaScript sin framework, sin npm y sin empaquetador en el sitio. La
 | `ocr/` | Tesseract.js 7, modelos spa/eng/grc/heb, fuente `navaja-ocr.woff` y fontkit. |
 | `traducir/` | Cliente y 10 modelos Bergamot de Firefox (259 MB en total, ~25 MB por dirección). |
 | `lib/trabajos.mjs`, `trabajos.worker.mjs`, `trabajos-cliente.mjs` | Trabajos pesados en un Web Worker con Comlink y botón Cancelar. |
-| `lib/mupdf-pdf.mjs`, `lib/mupdf/` | MuPDF.js 1.28.6: reparar, imágenes CCITT/JBIG2, borrado real. |
+| `lib/mupdf-pdf.mjs`, `lib/miniaturas.worker.mjs`, `lib/mupdf/` | MuPDF.js 1.28.6: reparar, imágenes CCITT/JBIG2, borrado real y miniaturas de Organizar en un worker si ya está en caché. |
 | `lib/capa-ocr.mjs` | Capa de texto invisible del OCR (Unicode). |
 | `lib/resumen-frases.mjs` | Resumen por frases, sin modelo de IA. |
 | `lib/tablas-word.mjs` | Tablas con bordes para PDF a Word. |
@@ -106,7 +106,7 @@ Las 38 están publicadas. Se probaron en Chrome de escritorio al hacerlas; en el
 
 - **Convertir a PDF**: Office (Word, Excel, PowerPoint, ODT/ODS/ODP, RTF, TXT, CSV), imágenes, HTML ☁.
 - **Convertir desde PDF**: imágenes, Word (con tablas editables si tienen bordes), Markdown, PowerPoint, Excel, PDF/A (1b, 2b, 3b), sacar imágenes.
-- **Organizar**: unir, dividir, organizar (girar, quitar, mover, hojas en blanco), recortar, comparar.
+- **Organizar**: unir, dividir, organizar (girar, quitar, mover, hojas en blanco; miniaturas con MuPDF si ya está en caché y PDF.js como respaldo), recortar, comparar.
 - **Editar y firmar**: editar (texto, formas, dibujo, imagen, borrar de verdad), firmar con firma dibujada o de foto, llenar formularios, números de página, marca de agua, pedir firmas ☁.
 - **Optimizar y seguridad**: comprimir, reparar, proteger (AES-256), quitar contraseña.
 - **Texto**: OCR (español, inglés, griego antiguo, hebreo; repara PDF con texto roto), escanear documento, traducir, resumir.
@@ -119,6 +119,7 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 
 **A medias**
 - Fase 5b (no depender de Cloudflare): falta resumir con modelo local, pedir firmas sin servidor y el Space de Hugging Face.
+- Miniaturas de Organizar con MuPDF: falta probar la interfaz en Chrome (el worker y el cálculo de tamaño sí tienen prueba).
 - Sin probar en celular: Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir y Quitar fondo.
 - Reparar texto roto con griego o hebreo no se ha probado en el navegador.
 
@@ -149,7 +150,7 @@ No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se constr
 2. Mejorar HTML a PDF (partes que se pierden).
 3. Calidad con 20–30 archivos reales y mejoras de OCR.
 4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir; resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
-5. Repos: pdf-lib de Cantoo, EmbedPDF, UpscalerJS y human se midieron el 2026-12-17 y no se integraron (solo `pruebas/caras.md` está en `main`; de human salió la búsqueda por recortes de Difuminar caras). Quedan PptxGenJS/turndown y StreamSaver, de poco valor, y jscanify para Escanear. Otra mejora medida: miniaturas de Organizar con MuPDF.
+5. Repos: pdf-lib de Cantoo, EmbedPDF, UpscalerJS y human se midieron el 2026-12-17 y no se integraron (solo `pruebas/caras.md` está en `main`; de human salió la búsqueda por recortes de Difuminar caras). Quedan PptxGenJS/turndown y StreamSaver, de poco valor, y jscanify para Escanear.
 6. Fase 6, lanzamiento: ícono propio, privacidad y contacto, inglés, dominio (pensado `navajapdf.me`), estadísticas sin cookies, donaciones, Play Store (TWA).
 7. Más adelante: MuPDF en más herramientas, «Limpiar PDF», quitar datos ocultos de fotos, firma con certificado (e.firma), docling/marker en el Space, web-llm.
 
@@ -202,7 +203,7 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 ### Automáticas
 
 ```sh
-deno test -A --no-lock pruebas/      # 45 pruebas; todas pasan al 2026-12-15
+deno test -A --no-lock pruebas/      # 46 pruebas; todas pasan al 2026-12-21
 ```
 
 Cubren Bergamot, capa OCR (necesita `pdftotext`), Comlink, OxiPNG, MuPDF, modelos de fondo, resumen por frases y tablas de Word. Los `*-banco.ts` son mediciones; algunos necesitan archivos privados.

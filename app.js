@@ -8,6 +8,7 @@ import { abrirTrabajo } from "./lib/trabajos-cliente.mjs";
 const $ = (id) => document.getElementById(id);
 const CACHE_COMPARTIDO = "convertidor-compartido"; // igual que en sw.js
 const CACHE_LO = "convertidor-lo-2.7.2";       // igual que en sw.js
+const CACHE_MUPDF = "convertidor-mupdf-1.28.6"; // debe cambiar junto con CACHE_MUPDF de sw.js
 const base = new URL("./", document.baseURI);   // la raíz de la app (cada página trae su <base>)
 const MB = (b) => (b / 1e6).toFixed(0);
 
@@ -502,8 +503,9 @@ function pdfLib() {
     document.head.append(s);
   });
 }
+let mupdfEnSesion = false;
 function muPdfListo() {
-  return import(new URL("lib/mupdf-pdf.mjs", base).href);
+  return import(new URL("lib/mupdf-pdf.mjs", base).href).then((m) => { mupdfEnSesion = true; return m; });
 }
 async function abrirPdf(f) { return trabajos.leerPdf(await pdfLib(), f); }
 const RUTAS_PDF = ["unir", "dividir", "organizar", "girar-pdf", "comprimir", "numeros", "marca",
@@ -748,7 +750,8 @@ $("botonDividir").onclick = () => {
 };
 
 // ---------------------------------------------------------------- 8. organizar páginas
-// PDF.js dibuja las miniaturas; pdf-lib arma el PDF final con el orden y los giros elegidos.
+// Las miniaturas usan MuPDF en un worker solo si ya está descargado (en la caché de sw.js o
+// importado en esta sesión); si no, PDF.js como siempre. pdf-lib arma el PDF final con el orden y los giros elegidos.
 let _pdfjs = null;
 function pdfJs() {
   return _pdfjs ||= import(new URL("lib/pdf.min.mjs", base).href).then((m) => {
@@ -756,9 +759,84 @@ function pdfJs() {
     return m;
   }).catch(() => { _pdfjs = null; throw new Error("No se pudo cargar el visor de páginas. Revisa tu internet."); });
 }
-const hojas = [];            // { fuente: {nombre, bytes, vista, lib}, i, giro, li }
+const hojas = [];            // { fuente: {nombre, f, vista, idMini}, i, giro, li }
+let siguienteFuenteMini = 0;
+let miniWorker = null, miniWorkerRoto = false;
 let arrastrada = null;
 let colaPintar = Promise.resolve();
+
+async function mupdfListoParaMiniaturas() {
+  if (mupdfEnSesion) return true;
+  try {
+    const cache = await caches.open(CACHE_MUPDF);
+    return !!(await cache.match(new URL("lib/mupdf/mupdf-wasm.wasm", base).href));
+  } catch { return false; }
+}
+function obreroMiniaturas() {
+  if (miniWorker) return miniWorker;
+  if (miniWorkerRoto) return null;
+  try {
+    const worker = new Worker(new URL("lib/miniaturas.worker.mjs", base), { type: "module" });
+    const o = miniWorker = { worker, pendientes: new Map(), siguiente: 1 };
+    worker.onmessage = (e) => {
+      const r = e.data, p = o.pendientes.get(r.peticion);
+      if (!p) return;
+      o.pendientes.delete(r.peticion);
+      if (r.tipo === "error") p.mal(new Error(r.mensaje || "MuPDF no pudo dibujar la miniatura."));
+      else p.ok(r);
+    };
+    const fallar = (e) => {
+      e?.preventDefault?.();
+      console.warn("MuPDF en segundo plano se detuvo; las miniaturas usan PDF.js", e);
+      for (const p of o.pendientes.values()) p.mal(new Error("Se interrumpió MuPDF en segundo plano."));
+      o.pendientes.clear();
+      worker.terminate();
+      if (miniWorker === o) miniWorker = null;
+      miniWorkerRoto = true;
+      for (const h of hojas) h.fuente.idMini = null;
+    };
+    worker.onerror = fallar;
+    worker.onmessageerror = fallar;
+    return o;
+  } catch (e) {
+    console.warn("No se pudo iniciar MuPDF en segundo plano; las miniaturas usan PDF.js", e);
+    miniWorkerRoto = true;
+    return null;
+  }
+}
+function pedirMini(mensaje, transferibles = []) {
+  const o = obreroMiniaturas();
+  if (!o) return Promise.reject(new Error("MuPDF no está disponible en segundo plano."));
+  const peticion = o.siguiente++;
+  return new Promise((ok, mal) => {
+    o.pendientes.set(peticion, { ok, mal });
+    try { o.worker.postMessage({ ...mensaje, peticion }, transferibles); }
+    catch (e) { o.pendientes.delete(peticion); mal(e); }
+  });
+}
+async function abrirFuenteMini(fuente) {
+  if (miniWorkerRoto || !(await mupdfListoParaMiniaturas())) return;
+  try {
+    const buf = await fuente.f.arrayBuffer();
+    const id = ++siguienteFuenteMini;
+    await pedirMini({ tipo: "abrir", id, bytes: new Uint8Array(buf) }, [buf]);
+    fuente.idMini = id;
+  } catch (e) {
+    console.warn(`MuPDF no pudo abrir «${fuente.nombre}» para miniaturas; se usa PDF.js`, e);
+  }
+}
+function cerrarFuenteMini(fuente) {
+  if (fuente.idMini == null) return;
+  const id = fuente.idMini;
+  fuente.idMini = null;
+  pedirMini({ tipo: "cerrar", id }).catch(() => {});
+}
+function liberarFuente(fuente) {
+  if (hojas.some((h) => h.fuente === fuente)) return;
+  cerrarFuenteMini(fuente);
+  if (fuente.vista) Promise.resolve(fuente.vista.destroy()).catch(() => {});
+}
+
 const alVerse = new IntersectionObserver((vistas) => {
   for (const v of vistas) if (v.isIntersecting) { alVerse.unobserve(v.target); pintarHoja(v.target._hoja); }
 }, { rootMargin: "400px" });
@@ -772,12 +850,23 @@ function pintarHoja(h) {       // una a la vez, para no trabar el celular
       const c = lienzo0.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, lienzo0.width, lienzo0.height);
       return;
     }
+    if (h.fuente.idMini != null) {
+      try {
+        const r = await pedirMini({ tipo: "dibujar", id: h.fuente.idMini, i: h.i });
+        if (!hojas.includes(h)) return;
+        lienzo0.width = r.imagen.width; lienzo0.height = r.imagen.height;
+        lienzo0.getContext("2d").putImageData(r.imagen, 0, 0);
+        return;
+      } catch (e) {
+        console.warn("MuPDF no pudo dibujar una miniatura; se usa PDF.js", e);
+      }
+    }
+    if (!hojas.includes(h)) return;
     const pagina = await h.fuente.vista.getPage(h.i + 1);
     const base1 = pagina.getViewport({ scale: 1 });
     const v = pagina.getViewport({ scale: 240 / Math.max(base1.width, base1.height) });
-    const lienzo = h.li.querySelector("canvas");
-    lienzo.width = Math.round(v.width); lienzo.height = Math.round(v.height);
-    await pagina.render({ canvasContext: lienzo.getContext("2d"), viewport: v }).promise;
+    lienzo0.width = Math.round(v.width); lienzo0.height = Math.round(v.height);
+    await pagina.render({ canvasContext: lienzo0.getContext("2d"), viewport: v }).promise;
   }).catch((e) => console.warn("No se pudo dibujar una miniatura", e));
 }
 function moverHoja(de, a) {
@@ -799,7 +888,7 @@ function crearHoja(fuente, i) {
     if (a === "izq") moverHoja(k, k - 1);
     else if (a === "der") moverHoja(k, k + 1);
     else if (a === "girar") { h.giro = (h.giro + 90) % 360; acomodarOrg(); }
-    else if (a === "quitar") { hojas.splice(k, 1); li.remove(); acomodarOrg(); }
+    else if (a === "quitar") { const fuente = h.fuente; hojas.splice(k, 1); li.remove(); liberarFuente(fuente); acomodarOrg(); }
   };
   li.ondragstart = (e) => { arrastrada = h; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); };
   li.ondragend = () => { arrastrada = null; };
@@ -836,6 +925,7 @@ zonaDeArchivos($("zonaOrg"), $("archivosOrg"), async (fs) => {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const vista = await pdfjs.getDocument({ data: bytes }).promise;
       const fuente = { nombre: f.name, f, vista };
+      await abrirFuenteMini(fuente);
       for (let i = 0; i < vista.numPages; i++) hojas.push(crearHoja(fuente, i));
     } catch (e) {
       fallas.push(e && e.name === "PasswordException" ? `«${f.name}» tiene contraseña; quítasela primero con «Quitar contraseña».`
@@ -861,7 +951,14 @@ $("blancaOrg").onclick = async () => {
   h.li.scrollIntoView({ block: "nearest", behavior: "smooth" });
 };
 $("girarTodasOrg").onclick = () => { for (const h of hojas) h.giro = (h.giro + 90) % 360; acomodarOrg(); };
-$("limpiarOrg").onclick = () => { hojas.length = 0; $("paginasOrg").textContent = ""; acomodarOrg(); };
+$("limpiarOrg").onclick = () => {
+  const fuentes = new Set(hojas.map((h) => h.fuente));
+  hojas.length = 0;
+  $("paginasOrg").textContent = "";
+  for (const fuente of fuentes) liberarFuente(fuente);
+  miniWorkerRoto = false;
+  acomodarOrg();
+};
 $("guardarOrg").onclick = () => conTrabajo("Org", () => hojas.length > 0, async (ejecutar, verificar, informar) => {
   informar("Armando el PDF…");
   const fuentes = new Map(), orden = hojas.map(({ fuente, i, giro }) => {
