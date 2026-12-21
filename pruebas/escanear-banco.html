@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Banco de «Escanear documento» · app frente a jscanify</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 15px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 18px; }
+    h1 { font-size: 1.35rem; margin: 0 0 4px; }
+    p { margin: 6px 0; }
+    .nota { opacity: .8; font-size: .92em; }
+    button { font: inherit; padding: 6px 14px; margin-right: 8px; }
+    #estado { font-weight: 600; margin: 12px 0 4px; }
+    #vista { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    #vista span { display: inline-flex; align-items: center; gap: 4px; }
+    #vista i { display: inline-block; width: 22px; height: 4px; border-radius: 2px; }
+    pre { background: #8881; padding: 10px; border-radius: 6px; overflow: auto; max-height: 340px; font-size: 12.5px; }
+    #galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+    figure { margin: 0; }
+    figure img { width: 100%; height: auto; border-radius: 4px; display: block; }
+    figcaption { font-size: .85em; opacity: .82; }
+  </style>
+</head>
+<body>
+  <h1>Escanear documento: <code>detectarHoja</code> (app) frente a jscanify</h1>
+  <p class="nota">Local: mide sobre <code>.prueba-jscanify/</code>, que no se versiona. La hoja de la app se
+  saca con <code>fetch</code> de <code>/app.js</code>. Nada de esto toca la app.</p>
+  <p id="vista"><span><i style="background:#00d000"></i> app</span>
+     <span><i style="background:#ff00ff"></i> jscanify (500 px)</span></p>
+  <p>
+    <button id="correr">Correr de nuevo</button>
+    <button id="bajar" disabled>Guardar resultado.json</button>
+  </p>
+  <p id="estado">Cargando…</p>
+  <pre id="registro"></pre>
+  <div id="galeria"></div>
+  <script type="module" src="./escanear-banco.mjs"></script>
+</body>
+</html>

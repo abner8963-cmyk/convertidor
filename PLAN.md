@@ -89,22 +89,22 @@ Licencia · estrellas · último cambio. Revisar peso y API antes de usar.
 
 ### Orden de pruebas (solo los que mejoran herramientas existentes; de mayor a menor mejora)
 1. mupdf.js — Reparar, Editar (tapar de verdad), Sacar imágenes (incl. JBIG2/CCITT), extracción de texto para PDF a Word/Markdown/Traducir → ✅ integrado en Reparar, Borrar de verdad y Sacar imágenes; falta probar la extracción de texto
-2. scribe.js + jscanify — OCR, Leer texto, Escanear documento → scribe.js medido y descartado (peor español a 150/300 ppp, +16.6 MB); se agregaron griego y hebreo con Tesseract; jscanify sin probar
+2. scribe.js + jscanify — OCR, Leer texto, Escanear documento → scribe.js medido y descartado (peor español a 150/300 ppp, +16.6 MB); se agregaron griego y hebreo con Tesseract; jscanify medido 2026-12-21 y descartado (pruebas/escanear.md: no gana en fotos reales, +2.7 MiB de OpenCV; solo gana con mesa casi blanca)
 3. mozilla/translations — Traducir PDF sin internet → ✅ integrado
 4. comlink — velocidad y botón cancelar en todas las herramientas pesadas → ✅ integrado en Unir, Dividir, Organizar, Números, Marca de agua, Comprimir PDF y Comprimir imagen; faltan las demás
 5. jSquash — Comprimir imagen y Comprimir PDF → ✅ solo OxiPNG, en el nivel «Mucho»; MozJPEG y WebP descartados (pruebas/jsquash.md)
 6. wllama — Resumir PDF sin internet → pospuesto; en su lugar, resumen por frases ✅
 7. pdf2docx + Pyodide — PDF a Word (pesado; probar si vale la descarga) → medido y descartado (41 MB, 13–52 veces más lento); tablas con bordes hechas con código propio ✅ (pruebas/tablas-word.md)
 8. background-removal-js — Quitar fondo (comparar contra MODNet) → ✅ su modelo ISNet quedó como opción «Objetos»; MODNet sigue en «Personas» (pruebas/quitar-fondo.md)
-9. cantoo pdf-lib — menos errores en Unir/Dividir/Organizar/Editar ← sigue
-10. EmbedPDF — miniaturas y vistas más rápidas
-11. UpscalerJS — Mejorar foto (comparar contra Real-ESRGAN)
-12. human — Difuminar caras (comparar contra YuNet)
-13. PptxGenJS / turndown — PDF a PowerPoint / Markdown, si lo actual se queda corto
-14. StreamSaver — guardar archivos enormes en el celular
-15. anydoc (WASM) — PDF a Markdown (comparar contra lo actual); si gana, también herramienta nueva «Word/Excel/PowerPoint/EPUB a Markdown» (agregado 2026-12-17)
-16. pdfme — Llenar formularios (comparar contra pdf-lib actual); si gana, también herramienta nueva «Documentos en serie» (agregado 2026-12-17)
-17. ffmpeg.wasm — herramientas nuevas de audio y video (Navaja hoy no tiene); medir peso, velocidad y memoria en el celular antes de integrar (agregado 2026-12-17)
+9. cantoo pdf-lib — menos errores en Unir/Dividir/Organizar/Editar → medido 2026-12-17 y no integrado
+10. EmbedPDF — miniaturas y vistas más rápidas → no integrado (+4.4 MB); de esta prueba salieron las miniaturas de Organizar con MuPDF ✅ (VERSION 45)
+11. UpscalerJS — Mejorar foto (comparar contra Real-ESRGAN) → no integrado (no mejora a bicúbico de forma clara)
+12. human — Difuminar caras (comparar contra YuNet) → no integrado; salió la búsqueda de YuNet por recortes ✅ (pruebas/caras.md, VERSION 44)
+13. PptxGenJS / turndown — PDF a PowerPoint / Markdown → descartados 2026-12-21: la app ya escribe un .pptx válido que LibreOffice abre bien, y PDF a Markdown no pasa por HTML
+14. StreamSaver — guardar archivos enormes en el celular → descartado 2026-12-21: las salidas ya están completas en memoria antes de guardarse, así que no baja el pico de RAM; sin cambios desde 2022
+15. anydoc (WASM) — PDF a Markdown (comparar contra lo actual); si gana, también herramienta nueva «Word/Excel/PowerPoint/EPUB a Markdown» (agregado 2026-12-17) → medido 2026-12-21 y no integrado (pruebas/anydoc.md: no gana en calidad, +2.9 MB, 7 veces más lento en 98 págs.); la herramienta nueva queda sin medir
+16. pdfme — Llenar formularios (comparar contra pdf-lib actual); si gana, también herramienta nueva «Documentos en serie» (agregado 2026-12-17) → revisado 2026-12-21: no llena campos reales (escribe encima con plantilla; para campos usa su copia de pdf-lib); solo sirve para la herramienta nueva «Documentos en serie»
+17. ffmpeg.wasm — herramientas nuevas de audio y video (Navaja hoy no tiene); medir peso, velocidad y memoria en el celular antes de integrar (agregado 2026-12-17) → para después, cuando se agreguen audio y video (núcleo GPL-2.0+, ~32 MB)
 Banco de pruebas para todas: py-pdf/sample-files + los archivos reales del pendiente 15.
 
 ### Para después (también se pueden integrar; herramientas nuevas, servidor o respaldo)

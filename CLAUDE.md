@@ -150,7 +150,7 @@ No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se constr
 2. Mejorar HTML a PDF (partes que se pierden).
 3. Calidad con 20–30 archivos reales y mejoras de OCR.
 4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir; resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
-5. Repos: pdf-lib de Cantoo, EmbedPDF, UpscalerJS y human se midieron el 2026-12-17 y no se integraron (solo `pruebas/caras.md` está en `main`; de human salió la búsqueda por recortes de Difuminar caras). Quedan PptxGenJS/turndown y StreamSaver, de poco valor, y jscanify para Escanear.
+5. Repos: la lista de `PLAN.md` quedó revisada el 2026-12-21; ninguno más se integró (informes en `pruebas/caras.md`, `anydoc.md` y `escanear.md`). Mejoras que salieron y faltan: en PDF a Markdown, títulos «1. Ingresos», no perder la primera y última fila de tablas sin bordes y quitar títulos hechos de fórmulas; en Escanear, buscar la hoja por bordes cuando el fondo es claro; en Organizar, abrir con MuPDF los PDF que PDF.js no abre. ffmpeg.wasm queda para herramientas nuevas de audio y video.
 6. Fase 6, lanzamiento: ícono propio, privacidad y contacto, inglés, dominio (pensado `navajapdf.me`), estadísticas sin cookies, donaciones, Play Store (TWA).
 7. Más adelante: MuPDF en más herramientas, «Limpiar PDF», quitar datos ocultos de fotos, firma con certificado (e.firma), docling/marker en el Space, web-llm.
 
