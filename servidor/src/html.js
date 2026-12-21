@@ -2,6 +2,7 @@
 import puppeteer from "@cloudflare/puppeteer";
 import ipaddr from "ipaddr.js";
 import { codificar, error, leerJson } from "./comun.js";
+import { renderizarPagina } from "./html-pagina.js";
 
 const papel = { carta: { format: "Letter" }, a4: { format: "A4" }, oficio: { width: "216mm", height: "340mm" } };
 const margenes = { normal: "0.75in", chico: "0.35in", ninguno: "0in" };
@@ -73,85 +74,8 @@ async function renderizar(env, url, html, diseno, opciones) {
   const browser = await puppeteer.launch(env.BROWSER);
   try {
     const page = await browser.newPage();
-    await page.setJavaScriptEnabled(Boolean(url));
-    await page.setBypassServiceWorker(true);
-    await page.setRequestInterception(true);
-    const csp = "script-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; form-action 'none'";
-    // El navegador aislado de Cloudflare carga la página directamente (así funcionan
-    // las páginas con JavaScript sin gastar subsolicitudes del Worker). Solo dejamos
-    // pasar http/https hacia nombres o IP públicos, y data:/blob:; lo demás se corta.
-    let solicitudes = 0;
-    page.on("request", (r) => {
-      const destino = r.url();
-      if (/^(data|blob):/i.test(destino)) return r.continue().catch(() => {});
-      if (!url || ++solicitudes > 400) return r.abort().catch(() => {});
-      try {
-        urlPublica(destino);
-      } catch {
-        return r.abort().catch(() => {});
-      }
-      return r.continue().catch(() => {});
-    });
-    try {
-      if (url) {
-        await page.setUserAgent((await browser.userAgent()).replace("HeadlessChrome", "Chrome"));
-        await page.emulateMediaType("screen");
-        await page.setViewport({ width: 1280, height: 900 });
-        await page.setExtraHTTPHeaders({ "Accept-Language": "es-MX,es;q=0.9,en;q=0.8" });
-        const resp = await page.goto(url.href, { waitUntil: "networkidle2", timeout: 20_000 });
-        if (resp && !resp.ok()) error(422, "La página no se pudo abrir (respondió " + resp.status() + "). Revisa la dirección.");
-        const tipo = resp?.headers()["content-type"] || "";
-        if (tipo && !/^(text\/html|application\/xhtml\+xml)(;|$)/i.test(tipo)) error(422, "Esa dirección no devuelve una página HTML.");
-        // Bajar la página poco a poco para que carguen las imágenes diferidas.
-        await page.evaluate(async () => {
-          const fin = Date.now() + 4000;
-          for (let y = 0; y < document.body.scrollHeight && Date.now() < fin; y += innerHeight) {
-            scrollTo(0, y);
-            await new Promise((listo) => setTimeout(listo, 150));
-          }
-          scrollTo(0, 0);
-        }).catch(() => {});
-        await page.waitForNetworkIdle({ idleTime: 500, timeout: 4000 }).catch(() => {});
-      } else {
-        if (diseno === "larga") {
-          await page.setViewport({ width: 1280, height: 900 });
-          await page.emulateMediaType("screen");
-        }
-        await page.setContent('<meta http-equiv="Content-Security-Policy" content="default-src data: blob:; style-src \'unsafe-inline\' data:; ' + csp + '">' + html,
-          { waitUntil: "networkidle0", timeout: 20_000 });
-      }
-      if (url || diseno === "larga") {
-        // Barras fijas (position: fixed/sticky) se repiten en cada hoja del PDF y tapan
-        // el texto: las de arriba quedan solo al inicio; las flotantes (chat, cookies) se quitan.
-        await page.evaluate(() => {
-          for (const el of document.querySelectorAll("body *")) {
-            const estilo = getComputedStyle(el);
-            if (estilo.position === "sticky") el.style.setProperty("position", "static", "important");
-            else if (estilo.position === "fixed") {
-              const caja = el.getBoundingClientRect();
-              if (caja.top < 200 && caja.height < innerHeight * 0.5) el.style.setProperty("position", "absolute", "important");
-              else el.style.setProperty("display", "none", "important");
-            }
-          }
-        }).catch(() => {});
-      }
-    } catch (e) {
-      console.error("html-a-pdf carga:", e?.name, e?.message);
-      if (e.status) throw e;
-      if (e.name === "TimeoutError") error(504, "La página tardó más de 20 segundos en cargar.");
-      error(422, "No pudimos abrir la página para convertirla.");
-    }
-    if (diseno === "larga") {
-      await page.addStyleTag({ content: "html,body{height:auto!important}" });
-      const alto = await page.evaluate(() => Math.ceil(Math.max(
-        document.documentElement.scrollHeight, document.body?.scrollHeight || 0,
-      )));
-      return await page.pdf({
-        width: "1280px", height: Math.min(alto, 19000) + "px",
-        margin: 0, printBackground: opciones.printBackground, timeout: 8000,
-      });
-    }
-    return await page.pdf({ ...opciones, timeout: 8000 });
+    const { pdf } = await renderizarPagina({ page, browser, url, html, diseno, opciones, urlPublica });
+    return pdf;
   } finally {
     await browser.close().catch(() => {});
   }

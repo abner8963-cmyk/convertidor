@@ -39,7 +39,7 @@ HTML, CSS y JavaScript sin framework, sin npm y sin empaquetador en el sitio. La
 | `lib/tablas-word.mjs` | Tablas con bordes para PDF a Word. |
 | `lib/fase4/` | Worker con Ghostscript (PDF/A), ONNX Runtime 1.22, MODNet, ISNet, Real-ESRGAN y YuNet. |
 | `lib/` (resto) | pdf-lib 1.17.1 **con parche**, PDF.js 4.10.38, qpdf WASM, libheif, codificador HEIC, Bergamot, jSquash/OxiPNG, Comlink. |
-| `servidor/` | Worker `navaja-api`, en `servidor/src/`: `index.js` (rutas, pase, cuotas), `html.js`, `firmas.js`, `ia.js`, `comun.js`. |
+| `servidor/` | Worker `navaja-api`, en `servidor/src/`: `index.js` (rutas, pase, cuotas), `html.js` (y `html-pagina.js`, lo que corre sobre la página; lo usa también `pruebas/html-banco.ts`), `firmas.js`, `ia.js`, `comun.js`. |
 | `pruebas/` | Pruebas (`*test*`), bancos de medición (`*-banco.ts`) e informes. |
 
 `.prueba-ocr/`, `.prueba-imagen/`, `.prueba-word/` y `.build-*/` son carpetas locales con material privado o temporal, excluidas en `.git/info/exclude` (no en `.gitignore`). En un clon nuevo no existen. **Nunca las subas.**
@@ -119,14 +119,12 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 
 **A medias**
 - Fase 5b (no depender de Cloudflare): falta resumir con modelo local, pedir firmas sin servidor y el Space de Hugging Face.
-- Miniaturas de Organizar con MuPDF: falta probar la interfaz en Chrome (el worker y el cálculo de tamaño sí tienen prueba).
-- Organizar con PDF dañado: falta probar en Chrome que repara con MuPDF y guarda bien (la reparación y las dos lecturas sí tienen prueba).
 - Sin probar en celular: Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir y Quitar fondo.
 - Reparar texto roto con griego o hebreo no se ha probado en el navegador.
 
 **Errores y límites conocidos**
 - Difuminar caras puede omitir rostros y marcar otras zonas. Revisa los recuadros antes de guardar (medición en `pruebas/caras.md`).
-- HTML a PDF pierde partes de algunas páginas. El plan gratis permite pocos navegadores por minuto (error 429). Con un archivo `.html` hay respaldo local por impresión; con una URL, no. Los archivos `.html` se convierten sin JavaScript; las URL, con JavaScript.
+- HTML a PDF: desde el 2026-12-21 las tablas y el código anchos se encogen para caber (mínimo 50 %) y la hoja larga sale en una sola hoja (`pruebas/html-a-pdf.md`). Siguen: carruseles (solo la parte visible), tablas de más de ~1,350 px y sitios que tardan más de 20 s. El plan gratis permite pocos navegadores por minuto (error 429). Con un archivo `.html` hay respaldo local por impresión; con una URL, no. Los archivos `.html` se convierten sin JavaScript; las URL, con JavaScript.
 - OCR: malo a 72 ppp (~25 % de error), confunde «IV» con «1V», lee mal el hebreo con puntos vocálicos, y la reparación de texto a veces cambia letras correctas.
 - PDF a Word: las tablas sin bordes y las columnas salen como párrafos.
 - PDF a Excel y Markdown: solo tablas simples. PowerPoint usa el tamaño de la primera página.
@@ -148,7 +146,7 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se construyen solas.
 
 1. Probar en celular lo listado en §5. El dueño decidió dejarlo para después de pulir la versión de computadora.
-2. Mejorar HTML a PDF (partes que se pierden).
+2. HTML a PDF: arreglos en `servidor/src/html-pagina.js` (medidos en `pruebas/html-a-pdf.md`); el servidor `navaja-api` se publica aparte.
 3. Calidad con 20–30 archivos reales y mejoras de OCR.
 4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir; resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
 5. Repos: la lista de `PLAN.md` quedó revisada el 2026-12-21; ninguno más se integró (informes en `pruebas/caras.md`, `anydoc.md` y `escanear.md`). Mejoras que salieron y faltan: en PDF a Markdown, títulos «1. Ingresos», no perder la primera y última fila de tablas sin bordes y quitar títulos hechos de fórmulas; en Escanear, buscar la hoja por bordes cuando el fondo es claro. ffmpeg.wasm queda para herramientas nuevas de audio y video.
