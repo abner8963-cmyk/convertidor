@@ -1,35 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import puppeteer from "@cloudflare/puppeteer";
 import ipaddr from "ipaddr.js";
+import { esIpPublica, urlPublica } from "./url-publica.js";
 import { codificar, error, leerJson } from "./comun.js";
 import { renderizarPagina } from "./html-pagina.js";
 
 const papel = { carta: { format: "Letter" }, a4: { format: "A4" }, oficio: { width: "216mm", height: "340mm" } };
 const margenes = { normal: "0.75in", chico: "0.35in", ninguno: "0in" };
 const topeHtml = 10_000_000;
-
-function esIpPublica(ip) {
-  if (!ipaddr.isValid(ip)) return false;
-  const direccion = ipaddr.process(ip);
-  if (direccion.range() !== "unicast") return false;
-  if (direccion.kind() === "ipv6") return direccion.match(ipaddr.parse("2000::"), 3)
-    && !direccion.match(ipaddr.parse("2001::"), 23)
-    && !direccion.match(ipaddr.parse("3fff::"), 20);
-  return !direccion.match(ipaddr.parse("192.0.0.0"), 24)
-    && !direccion.match(ipaddr.parse("198.18.0.0"), 15);
-}
-
-function urlPublica(texto) {
-  let url;
-  try { url = new URL(texto); } catch { /* se rechaza abajo */ }
-  const host = url?.hostname.replace(/^\[|\]$|\.$/g, "");
-  if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.port
-      || (ipaddr.isValid(host) ? !esIpPublica(host)
-        : !host.includes(".") || /(?:^|\.)(localhost|local|internal|home\.arpa|localdomain|test|invalid|onion)$/.test(host))) {
-    error(400, "Usa una dirección pública http o https, sin un puerto especial.");
-  }
-  return url;
-}
 
 async function validarDns(url, signal) {
   const host = url.hostname.replace(/^\[|\]$/g, "");

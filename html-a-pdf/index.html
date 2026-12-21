@@ -1406,10 +1406,10 @@
 <ol>
 <li>Pega la dirección de la página o elige un archivo .html de hasta 10 MB.</li>
 <li>Ajusta las opciones y presiona Convertir a PDF.</li>
-<li>Descarga el PDF o elige Seguir con…</li>
+<li>Descarga el PDF; con un archivo .html, elige «Guardar como PDF» en la ventana de impresión.</li>
 </ol>
 <h3>Preguntas frecuentes</h3>
-<details><summary>¿Qué se manda al servidor?</summary><p>La dirección o el HTML y las opciones se mandan a Cloudflare Browser Rendering. Navaja PDF no guarda el PDF ni la entrada después de la conversión.</p></details>
+<details><summary>¿Qué se manda al servidor?</summary><p>Si pegas una dirección, se manda con las opciones a un servidor de Navaja PDF en Hugging Face, que abre la página y devuelve el PDF; no se guarda nada. Si el servidor no responde, te explicamos cómo guardarla con «Imprimir → Guardar como PDF» de tu navegador. Un archivo .html no sale de tu equipo: se abre la ventana de impresión de tu navegador.</p></details>
 <details><summary>¿Por qué faltan partes de la página?</summary><p>Si pegas una dirección, la página se abre con JavaScript, pero puede faltar lo que pide iniciar sesión, lo que tarda mucho en cargar y los avisos o botones flotantes, que se quitan para que no tapen el texto. Si eliges un archivo .html, se convierte sin JavaScript y solo con las imágenes y estilos que traiga incluidos.</p></details>
 <details><summary>¿Cuesta algo? ¿Hay que registrarse?</summary><p>Es gratis y sin registro. Las herramientas en el servidor están sujetas a límites de uso.</p></details>
 <details><summary>¿Funciona sin internet?</summary><p>Las herramientas locales funcionan sin conexión después de cargar sus componentes. Para usar el servidor necesitas internet.</p></details>

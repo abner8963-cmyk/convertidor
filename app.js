@@ -5608,9 +5608,12 @@ $("guardarDC").onclick = () => {
 // ---------------------------------------------------------------- Herramientas con servidor
 const API = ["localhost", "127.0.0.1"].includes(location.hostname)
   ? "http://127.0.0.1:8787" : "https://navaja-api.abner8963.workers.dev";
+// HTML a PDF por URL usa un servidor propio en Hugging Face, no Cloudflare.
+const API_HTML = ["localhost", "127.0.0.1"].includes(location.hostname)
+  ? "http://127.0.0.1:7860" : "https://4bn3r12-navaja-html.hf.space";
 
 const privacidadNube = {
-  "html-a-pdf": "Se envían la dirección o el contenido de tu archivo HTML y las opciones a Cloudflare Browser Rendering. Si pegas una dirección, Cloudflare consulta esa página pública. Navaja PDF no guarda la entrada ni el PDF después de la conversión.",
+  "html-a-pdf": "Se envían la dirección y las opciones a un servidor de Navaja PDF en Hugging Face, que abre esa página pública y devuelve el PDF. Navaja PDF no guarda la dirección ni el PDF. Si el servidor no responde, te explicamos cómo guardarla como PDF desde tu navegador.",
   "pedir-firmas-pdf": "En Cloudflare se guardan el PDF, su nombre y el mensaje cifrados durante un máximo de 7 días. La clave solo va en el enlace. Puedes borrar la solicitud antes.",
   "traducir-pdf": "Primero intentamos traducir en tu equipo. Si autorizas usar Cloudflare Workers AI, se envían el texto extraído del PDF y los idiomas. Navaja PDF no guarda el texto después de procesarlo.",
   "resumir-pdf": "Si continúas con IA, se envían a Cloudflare Workers AI el texto extraído del PDF, el idioma y la extensión del resumen. Navaja PDF no guarda el texto después de procesarlo. Puedes elegir Frases importantes para hacer el resumen en tu equipo.",
@@ -5646,7 +5649,7 @@ async function consentimientoNube(ruta, signal) {
   try { if (localStorage.getItem(clave) === "si") return; } catch { /* almacenamiento deshabilitado */ }
   if (aceptadasNube.has(ruta)) return;
   const acepto = await preguntarNube("☁ Usa internet", privacidadNube[ruta]
-    + " Cloudflare Turnstile verifica tu conexión para prevenir abusos.", undefined, undefined, signal);
+    + (ruta === "html-a-pdf" ? "" : " Cloudflare Turnstile verifica tu conexión para prevenir abusos."), undefined, undefined, signal);
   if (!acepto) throw new DOMException("Operación cancelada.", "AbortError");
   aceptadasNube.add(ruta);
   try { localStorage.setItem(clave, "si"); } catch { /* se recuerda durante esta visita */ }
@@ -5844,18 +5847,31 @@ $("botonHtml").onclick = async () => {
       datos.html = await f.text();
       nombre = f.name.replace(/\.html?$/i, "") + ".pdf";
     }
-    aviso("avisoHtml", "Preparando el PDF…");
+    if (modo === "html") {
+      // Sin servidor: el navegador abre su ventana de impresión con «Guardar como PDF».
+      await imprimirHtmlLocal(datos);
+      aviso("avisoHtml", "Se abrió la ventana de impresión: en Destino elige “Guardar como PDF”.");
+      return;
+    }
+    await consentimientoNube("html-a-pdf");
+    aviso("avisoHtml", "Preparando el PDF… (si el servidor estaba dormido, puede tardar hasta un minuto en despertar)");
     let r;
     try {
-      r = await usarNube("html-a-pdf", "/html-a-pdf", cuerpoJson(datos));
-    } catch (e) {
-      if (e.status !== 429) throw e;
-      if (modo === "url") {
-        aviso("avisoHtml", "Se acabó el servicio de hoy para direcciones web. Intenta mañana, o guarda la página como archivo .html y súbela.", true);
-      } else {
-        await imprimirHtmlLocal(datos);
-        aviso("avisoHtml", "Se acabó el servicio de hoy, así que se abrió la ventana de impresión de tu navegador: elige “Guardar como PDF”.");
-      }
+      r = await fetch(API_HTML + "/api/html-a-pdf", {
+        ...cuerpoJson(datos), mode: "cors", cache: "no-store", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(150_000),
+      });
+    } catch {
+      r = null;
+    }
+    if (!r?.ok) {
+      const motivo = r && r.status < 500 && r.status !== 429 ? (await r.json().catch(() => ({}))).error : "";
+      if (motivo) throw new Error(motivo);
+      const ocupado = r?.status === 429 ? (await r.json().catch(() => ({}))).error || "El servidor está ocupado." : "El servidor no respondió.";
+      aviso("avisoHtml", ocupado + " Puedes guardarla tú: abre la página, presiona Ctrl+P (en el celular: menú ⋮ → Compartir → Imprimir) y en Destino elige “Guardar como PDF”.", true);
+      const fila = document.createElement("li");
+      const enlace = Object.assign(document.createElement("a"), { href: datos.url, target: "_blank", rel: "noopener noreferrer", textContent: "Abrir la página en otra pestaña" });
+      fila.append(enlace);
+      $("salidaHtml").append(fila);
       return;
     }
     filaDescarga($("salidaHtml"), new Uint8Array(await r.arrayBuffer()), nombre, "HTML convertido");

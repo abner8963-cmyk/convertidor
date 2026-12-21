@@ -132,7 +132,7 @@ export async function renderizarPagina({
   // las páginas con JavaScript sin gastar subsolicitudes del Worker). Solo dejamos
   // pasar http/https hacia nombres o IP públicos, y data:/blob:; lo demás se corta.
   let solicitudes = 0;
-  page.on("request", (r) => {
+  page.on("request", async (r) => {
     const destino = r.url();
     if (/^(data|blob):/i.test(destino)) return r.continue().catch(() => {});
     if (!destinoUrl || ++solicitudes > 400) {
@@ -140,7 +140,7 @@ export async function renderizarPagina({
       return r.abort().catch(() => {});
     }
     try {
-      urlPublica(destino);
+      await urlPublica(destino);
     } catch {
       alSolicitud?.({ url: destino, permitida: false });
       return r.abort().catch(() => {});

@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "puppeteer-core": "npm:puppeteer-core@25.18.1",
+    "ipaddr.js": "npm:ipaddr.js@2.2.0"
+  }
+}
