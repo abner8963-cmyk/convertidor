@@ -12,7 +12,7 @@ Otros documentos: `README.md` (cómo funciona cada pieza y licencias), `PLAN.md`
 - Repo: `abner8963-cmyk/convertidor` (el nombre viejo del proyecto era «Convertidor»; las cachés y URLs todavía lo usan).
 - Sitio principal: https://convertidor.abner8963.workers.dev/ (Cloudflare)
 - Copia: https://abner8963-cmyk.github.io/convertidor/ (GitHub Pages)
-- API: https://navaja-api.abner8963.workers.dev (traducir, resumir y pedir firmas ☁)
+- API: https://navaja-api.abner8963.workers.dev (traducir, resumir y pedir firmas ☁; respaldo de HTML a PDF)
 - HTML a PDF por URL: Space de Hugging Face `4bn3r12/navaja-html` (https://4bn3r12-navaja-html.hf.space), código en `servidor/space/`.
 - Licencia: AGPL-3.0-or-later.
 
@@ -125,13 +125,13 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 ## 5. A medias, errores conocidos y deuda
 
 **A medias**
-- Fase 5b (no depender de Cloudflare, por sus límites; decisión del dueño del 2026-12-21, HTML incluido): HTML a PDF ya no usa Cloudflare. Falta resumir con modelo local, pedir firmas sin servidor y quitar Cloudflare de traducir y resumir.
+- Fase 5b (no depender de Cloudflare, por sus límites; decisión del dueño del 2026-12-21, HTML incluido): HTML a PDF usa Cloudflare solo de respaldo cuando el Space llega a su límite. Falta resumir con modelo local, pedir firmas sin servidor y quitar Cloudflare de traducir y resumir.
 - Sin probar en celular: Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir y Quitar fondo.
 - Reparar texto roto con griego o hebreo no se ha probado en el navegador.
 
 **Errores y límites conocidos**
 - Difuminar caras puede omitir rostros y marcar otras zonas. Revisa los recuadros antes de guardar (medición en `pruebas/caras.md`).
-- HTML a PDF: las tablas y el código anchos se encogen para caber (mínimo 50 %) y la hoja larga sale en una sola hoja (`pruebas/html-a-pdf.md`). Siguen: carruseles (solo la parte visible), tablas de más de ~1,350 px y sitios que tardan más de 20 s. Desde VERSION 47 ya no usa Cloudflare: un archivo `.html` se imprime en el navegador («Guardar como PDF», sin JavaScript) y una URL va al Space; si no responde, la app explica cómo imprimir la página desde el navegador. La ruta `/api/html-a-pdf` del Worker sigue existiendo, pero la app ya no la usa.
+- HTML a PDF: las tablas y el código anchos se encogen para caber (mínimo 50 %) y la hoja larga sale en una sola hoja (`pruebas/html-a-pdf.md`). Siguen: carruseles (solo la parte visible), tablas de más de ~1,350 px y sitios que tardan más de 20 s. Desde VERSION 47: un archivo `.html` se imprime en el navegador («Guardar como PDF», sin JavaScript); una URL va primero al Space, si llega a su límite (429) o no responde va a Cloudflare (`/api/html-a-pdf`, con pase y Turnstile) y, si tampoco, la app explica cómo imprimir la página desde el navegador.
 - OCR: malo a 72 ppp (~25 % de error), confunde «IV» con «1V», lee mal el hebreo con puntos vocálicos, y la reparación de texto a veces cambia letras correctas.
 - PDF a Word: las tablas sin bordes y las columnas salen como párrafos.
 - PDF a Excel y Markdown: solo tablas simples. PowerPoint usa el tamaño de la primera página.
@@ -191,7 +191,7 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 
 **Decisiones y por qué**
 - **Todo local por defecto**: la privacidad es el sentido de la app. Lo que sale del equipo lleva «☁» y pide permiso.
-- **No depender de Cloudflare** (2026-12-21): tiene límites. Orden: equipo → servidor propio (Space de Hugging Face) → explicar cómo hacerlo con el navegador. HTML a PDF por URL necesita un navegador real en un servidor, por eso usa el Space con Chromium.
+- **No depender de Cloudflare** (2026-12-21): tiene límites. Orden: equipo → servidor propio (Space de Hugging Face) → Cloudflare solo cuando el Space llega a su límite → explicar cómo hacerlo con el navegador. HTML a PDF por URL necesita un navegador real en un servidor, por eso usa el Space con Chromium.
 - **Dos sitios**: algunas redes móviles no llegan a GitHub Pages por IPv4; Cloudflare sí responde.
 - **COOP/COEP**: LibreOffice y los hilos de ONNX necesitan `SharedArrayBuffer`. Por eso Turnstile se abre en otra ventana y todo recurso se sirve desde el mismo origen.
 - **AGPL-3.0**: permite usar Ghostscript y MuPDF. El codificador HEIC usa Kvazaar (BSD) y no x265 (GPL).
