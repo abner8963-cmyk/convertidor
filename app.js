@@ -759,7 +759,23 @@ function pdfJs() {
     return m;
   }).catch(() => { _pdfjs = null; throw new Error("No se pudo cargar el visor de páginas. Revisa tu internet."); });
 }
-const hojas = [];            // { fuente: {nombre, f, vista, idMini}, i, giro, li }
+// Abre un PDF con PDF.js; si está dañado, lo repara MuPDF y abre esa copia (la fuente guarda el File
+// reparado para que pdf-lib lo lea al guardar). avisar(texto) dice que se está reparando.
+async function abrirConPdfJsOReparar(pdfjs, f, avisar = () => {}) {
+  const abrir = async (archivo) => pdfjs.getDocument({ data: new Uint8Array(await archivo.arrayBuffer()) }).promise;
+  try {
+    return { vista: await abrir(f), f, reparado: false };
+  } catch (e) {
+    // Contraseña o visor que no cargó: no es un archivo dañado.
+    const conClave = e && e.name === "PasswordException", sinVisor = /visor/.test(String(e && e.message));
+    if (conClave || sinVisor) throw e;
+    avisar(`Reparando «${f.name}» con MuPDF…`);
+    const { repararConMuPdf } = await muPdfListo();
+    const reparado = new File([repararConMuPdf(new Uint8Array(await f.arrayBuffer()), 1).bytes], f.name, { type: "application/pdf" });
+    return { vista: await abrir(reparado), f: reparado, reparado: true };
+  }
+}
+const hojas = [];            // { fuente: {nombre, f, vista, idMini, reparado}, i, giro, li }
 let siguienteFuenteMini = 0;
 let miniWorker = null, miniWorkerRoto = false;
 let arrastrada = null;
@@ -918,22 +934,28 @@ zonaDeArchivos($("zonaOrg"), $("archivosOrg"), async (fs) => {
   const buenos = fs.filter(esPdf);
   if (!buenos.length) return aviso("avisoOrg", "Solo se pueden abrir archivos PDF.", true);
   aviso("avisoOrg", "Abriendo…");
-  const fallas = [];
+  const fallas = [], reparados = [];
   for (const f of buenos) {
     try {
       const pdfjs = await pdfJs();
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      const vista = await pdfjs.getDocument({ data: bytes }).promise;
-      const fuente = { nombre: f.name, f, vista };
+      const { vista, f: abierto, reparado } = await abrirConPdfJsOReparar(pdfjs, f, (texto) => aviso("avisoOrg", texto));
+      // abierto es el File reparado si hizo falta; las miniaturas de MuPDF también lo usan.
+      const fuente = { nombre: f.name, f: abierto, vista, reparado };
       await abrirFuenteMini(fuente);
       for (let i = 0; i < vista.numPages; i++) hojas.push(crearHoja(fuente, i));
+      if (reparado) reparados.push(`«${f.name}»`);
     } catch (e) {
       fallas.push(e && e.name === "PasswordException" ? `«${f.name}» tiene contraseña; quítasela primero con «Quitar contraseña».`
         : /visor/.test(String(e && e.message)) ? e.message : `«${f.name}» no se pudo leer como PDF.`);
     }
   }
   acomodarOrg();
-  if (fallas.length) aviso("avisoOrg", fallas.join(" "), true);
+  const notas = [];
+  if (fallas.length) notas.push(fallas.join(" "));
+  if (reparados.length) notas.push(reparados.length === 1
+    ? `Se reparó ${reparados[0]} para poder abrirlo; revisa sus páginas.`
+    : `Se repararon ${reparados.join(", ")} para poder abrirlos; revisa sus páginas.`);
+  if (notas.length) aviso("avisoOrg", [$("avisoOrg").textContent, ...notas].filter(Boolean).join(" "), fallas.length > 0);
 });
 // Una hoja en blanco al final, del tamaño de la última (como se ve, ya girada); sin páginas, carta
 $("blancaOrg").onclick = async () => {

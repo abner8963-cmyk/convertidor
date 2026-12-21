@@ -1,6 +1,6 @@
 # CLAUDE.md: contexto de Navaja PDF
 
-Estado al 2026-12-21 (service worker `VERSION` 45). Al terminar un cambio importante, actualiza este archivo.
+Estado al 2026-12-21 (service worker `VERSION` 46). Al terminar un cambio importante, actualiza este archivo.
 Otros documentos: `README.md` (cómo funciona cada pieza y licencias), `PLAN.md` (fases y lista de repos por probar) y `pruebas/*.md` (mediciones).
 
 > El repo es **público** y GitHub Pages sirve también los `.md`. No escribas aquí claves, datos personales ni nombres de archivos privados.
@@ -106,7 +106,7 @@ Las 38 están publicadas. Se probaron en Chrome de escritorio al hacerlas; en el
 
 - **Convertir a PDF**: Office (Word, Excel, PowerPoint, ODT/ODS/ODP, RTF, TXT, CSV), imágenes, HTML ☁.
 - **Convertir desde PDF**: imágenes, Word (con tablas editables si tienen bordes), Markdown, PowerPoint, Excel, PDF/A (1b, 2b, 3b), sacar imágenes.
-- **Organizar**: unir, dividir, organizar (girar, quitar, mover, hojas en blanco; miniaturas con MuPDF si ya está en caché y PDF.js como respaldo), recortar, comparar.
+- **Organizar**: unir, dividir, organizar (girar, quitar, mover, hojas en blanco; miniaturas con MuPDF si ya está en caché y PDF.js como respaldo; si PDF.js rechaza un PDF dañado, lo repara MuPDF con `abrirConPdfJsOReparar`), recortar, comparar.
 - **Editar y firmar**: editar (texto, formas, dibujo, imagen, borrar de verdad), firmar con firma dibujada o de foto, llenar formularios, números de página, marca de agua, pedir firmas ☁.
 - **Optimizar y seguridad**: comprimir, reparar, proteger (AES-256), quitar contraseña.
 - **Texto**: OCR (español, inglés, griego antiguo, hebreo; repara PDF con texto roto), escanear documento, traducir, resumir.
@@ -120,6 +120,7 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 **A medias**
 - Fase 5b (no depender de Cloudflare): falta resumir con modelo local, pedir firmas sin servidor y el Space de Hugging Face.
 - Miniaturas de Organizar con MuPDF: falta probar la interfaz en Chrome (el worker y el cálculo de tamaño sí tienen prueba).
+- Organizar con PDF dañado: falta probar en Chrome que repara con MuPDF y guarda bien (la reparación y las dos lecturas sí tienen prueba).
 - Sin probar en celular: Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir y Quitar fondo.
 - Reparar texto roto con griego o hebreo no se ha probado en el navegador.
 
@@ -150,7 +151,7 @@ No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se constr
 2. Mejorar HTML a PDF (partes que se pierden).
 3. Calidad con 20–30 archivos reales y mejoras de OCR.
 4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir; resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
-5. Repos: la lista de `PLAN.md` quedó revisada el 2026-12-21; ninguno más se integró (informes en `pruebas/caras.md`, `anydoc.md` y `escanear.md`). Mejoras que salieron y faltan: en PDF a Markdown, títulos «1. Ingresos», no perder la primera y última fila de tablas sin bordes y quitar títulos hechos de fórmulas; en Escanear, buscar la hoja por bordes cuando el fondo es claro; en Organizar, abrir con MuPDF los PDF que PDF.js no abre. ffmpeg.wasm queda para herramientas nuevas de audio y video.
+5. Repos: la lista de `PLAN.md` quedó revisada el 2026-12-21; ninguno más se integró (informes en `pruebas/caras.md`, `anydoc.md` y `escanear.md`). Mejoras que salieron y faltan: en PDF a Markdown, títulos «1. Ingresos», no perder la primera y última fila de tablas sin bordes y quitar títulos hechos de fórmulas; en Escanear, buscar la hoja por bordes cuando el fondo es claro. ffmpeg.wasm queda para herramientas nuevas de audio y video.
 6. Fase 6, lanzamiento: ícono propio, privacidad y contacto, inglés, dominio (pensado `navajapdf.me`), estadísticas sin cookies, donaciones, Play Store (TWA).
 7. Más adelante: MuPDF en más herramientas, «Limpiar PDF», quitar datos ocultos de fotos, firma con certificado (e.firma), docling/marker en el Space, web-llm.
 
@@ -203,7 +204,7 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 ### Automáticas
 
 ```sh
-deno test -A --no-lock pruebas/      # 46 pruebas; todas pasan al 2026-12-21
+deno test -A --no-lock pruebas/      # 47 pruebas; todas pasan al 2026-12-21
 ```
 
 Cubren Bergamot, capa OCR (necesita `pdftotext`), Comlink, OxiPNG, MuPDF, modelos de fondo, resumen por frases y tablas de Word. Los `*-banco.ts` son mediciones; algunos necesitan archivos privados.
