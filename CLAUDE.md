@@ -1,13 +1,13 @@
 # CLAUDE.md: contexto de Navaja PDF
 
-Estado al 2026-12-21 (service worker `VERSION` 47). Al terminar un cambio importante, actualiza este archivo.
+Estado al 2026-12-23 (service worker `VERSION` 48). Al terminar un cambio importante, actualiza este archivo.
 Otros documentos: `README.md` (cómo funciona cada pieza y licencias), `PLAN.md` (fases y lista de repos por probar) y `pruebas/*.md` (mediciones).
 
 > El repo es **público** y GitHub Pages sirve también los `.md`. No escribas aquí claves, datos personales ni nombres de archivos privados.
 
 ## 1. Qué es y para quién
 
-**Navaja PDF** es una app web gratuita, en español (es-MX), con 38 herramientas de PDF e imágenes, al estilo de iLovePDF. La diferencia es que **casi todo corre dentro del navegador**: los archivos no se suben, no hay registro y funciona sin internet después del primer uso. Es para cualquier persona que maneja documentos (oficina, escuela, trámites), en computadora o celular, sobre todo con documentos privados.
+**Navaja PDF** es una app web gratuita, en español (es-MX), con 39 herramientas de PDF e imágenes, al estilo de iLovePDF. La diferencia es que **casi todo corre dentro del navegador**: los archivos no se suben, no hay registro y funciona sin internet después del primer uso. Es para cualquier persona que maneja documentos (oficina, escuela, trámites), en computadora o celular, sobre todo con documentos privados.
 
 - Repo: `abner8963-cmyk/convertidor` (el nombre viejo del proyecto era «Convertidor»; las cachés y URLs todavía lo usan).
 - Sitio principal: https://convertidor.abner8963.workers.dev/ (Cloudflare)
@@ -24,7 +24,7 @@ HTML, CSS y JavaScript sin framework, sin npm y sin empaquetador en el sitio. La
 | `fuente/cuerpo.html` | **Fuente** del HTML de la app (todas las vistas `#vista-…`). |
 | `app.js` | Casi toda la lógica (~6,400 líneas), en secciones numeradas `// ---- N. nombre`. Búscalas con `grep -n '^// -----' app.js`. |
 | `app.css` | Estilos. |
-| `generar.py` | Genera `index.html`, 48 carpetas de herramienta, `sitemap.xml` y `robots.txt`. Contiene nombre, dominio, títulos y textos de ayuda. |
+| `generar.py` | Genera `index.html`, 49 carpetas de herramienta, `sitemap.xml` y `robots.txt`. Contiene nombre, dominio, títulos y textos de ayuda. |
 | `index.html`, `unir-pdf/`, `word-a-pdf/`, … | **Generados: no editar a mano.** Todas traen la app completa; cambian título, descripción y ayuda. |
 | `sw.js` | Service worker: modo sin internet, cachés, encabezados COOP/COEP y «Compartir» de Android. |
 | `manifest.webmanifest` | PWA instalable y `share_target`. |
@@ -34,6 +34,7 @@ HTML, CSS y JavaScript sin framework, sin npm y sin empaquetador en el sitio. La
 | `traducir/` | Cliente y 10 modelos Bergamot de Firefox (259 MB en total, ~25 MB por dirección). |
 | `lib/trabajos.mjs`, `trabajos.worker.mjs`, `trabajos-cliente.mjs` | Trabajos pesados en un Web Worker con Comlink y botón Cancelar. |
 | `lib/mupdf-pdf.mjs`, `lib/miniaturas.worker.mjs`, `lib/mupdf/` | MuPDF.js 1.28.6: reparar, imágenes CCITT/JBIG2, borrado real y miniaturas de Organizar en un worker si ya está en caché. |
+| `lib/epub.worker.mjs`, `lib/epub.mjs`, `lib/zip.mjs` | EPUB a PDF con MuPDF, portada desde el OPF y marcadores. El lector ZIP también se usa para fuentes de PowerPoint. |
 | `lib/capa-ocr.mjs` | Capa de texto invisible del OCR (Unicode). |
 | `lib/resumen-frases.mjs` | Resumen por frases, sin modelo de IA. |
 | `lib/tablas-word.mjs` | Tablas con bordes para PDF a Word. |
@@ -102,9 +103,9 @@ Si cambia el dominio: `SITIO` en `generar.py`, `ORIGENES` en `wrangler.jsonc` y 
 
 ## 4. Funciones terminadas
 
-Las 38 están publicadas. Se probaron en Chrome de escritorio al hacerlas; en el celular falta probar varias (§5).
+Hay 38 herramientas publicadas y EPUB a PDF en la rama de prueba. Se probaron en Chrome de escritorio al hacerlas; en el celular falta probar varias (§5).
 
-- **Convertir a PDF**: Office (Word, Excel, PowerPoint, ODT/ODS/ODP, RTF, TXT, CSV), imágenes, HTML ☁.
+- **Convertir a PDF**: Office (Word, Excel, PowerPoint, ODT/ODS/ODP, RTF, TXT, CSV), imágenes, EPUB, HTML ☁.
 - **Convertir desde PDF**: imágenes, Word (con tablas editables si tienen bordes), Markdown, PowerPoint, Excel, PDF/A (1b, 2b, 3b), sacar imágenes.
 - **Organizar**: unir, dividir, organizar (girar, quitar, mover, hojas en blanco; miniaturas con MuPDF si ya está en caché y PDF.js como respaldo; si PDF.js rechaza un PDF dañado, lo repara MuPDF con `abrirConPdfJsOReparar`), recortar, comparar.
 - **Editar y firmar**: editar (texto, formas, dibujo, imagen, borrar de verdad), firmar con firma dibujada o de foto, llenar formularios, números de página, marca de agua, pedir firmas ☁.
@@ -119,10 +120,11 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 
 **A medias**
 - Fase 5b (no depender de Cloudflare, por sus límites; decisión del dueño del 2026-12-21, HTML incluido): HTML a PDF con archivo ya no usa Cloudflare; con URL se queda en Cloudflare (decisión del 2026-12-21: Hugging Face pide PRO para Docker y no hay otro servidor posible). Falta resumir con modelo local, pedir firmas sin servidor y quitar Cloudflare de traducir y resumir.
-- Sin probar en celular: Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir y Quitar fondo.
+- Sin probar en celular: EPUB a PDF, Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir y Quitar fondo.
 - Reparar texto roto con griego o hebreo no se ha probado en el navegador.
 
 **Errores y límites conocidos**
+- EPUB a PDF usa `doc.style` y conserva los estilos del libro. MuPDF 1.28.6 no aplicó el mínimo con `max()` en la prueba, así que puede quedar texto pequeño.
 - Difuminar caras puede omitir rostros y marcar otras zonas. Revisa los recuadros antes de guardar (medición en `pruebas/caras.md`).
 - HTML a PDF: las tablas y el código anchos se encogen para caber (mínimo 50 %) y la hoja larga sale en una sola hoja (`pruebas/html-a-pdf.md`). Siguen: carruseles (solo la parte visible), tablas de más de ~1,350 px y sitios que tardan más de 20 s. Desde VERSION 47 un archivo `.html` ya no usa Cloudflare: se imprime en el navegador («Guardar como PDF», sin JavaScript). Una URL sigue en Cloudflare; si se acaba el servicio o falla, la app explica cómo imprimir la página desde el navegador.
 - OCR: malo a 72 ppp (~25 % de error), confunde «IV» con «1V», lee mal el hebreo con puntos vocálicos, y la reparación de texto a veces cambia letras correctas.
@@ -145,7 +147,7 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 
 No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se construyen solas.
 
-1. Probar en celular lo listado en §5. El dueño decidió dejarlo para después de pulir la versión de computadora.
+1. Probar en celular lo listado en §5, incluido el consumo de memoria con EPUB grandes. El dueño decidió dejarlo para después de pulir la versión de computadora.
 2. HTML a PDF: arreglos en `servidor/src/html-pagina.js` (medidos en `pruebas/html-a-pdf.md`); el servidor `navaja-api` se publica aparte.
 3. Calidad con 20–30 archivos reales y mejoras de OCR.
 4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir (ojo: desde 2026-12 Hugging Face pide PRO para Spaces Gradio y Docker); resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
@@ -202,10 +204,10 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 ### Automáticas
 
 ```sh
-deno test -A --no-lock pruebas/      # 47 pruebas; todas pasan al 2026-12-21
+deno test -A --no-lock pruebas/      # 49 pruebas; todas pasan al 2026-12-23
 ```
 
-Cubren Bergamot, capa OCR (necesita `pdftotext`), Comlink, OxiPNG, MuPDF, modelos de fondo, resumen por frases y tablas de Word. Los `*-banco.ts` son mediciones; algunos necesitan archivos privados.
+Cubren EPUB (portada y marcadores), Bergamot, capa OCR (necesita `pdftotext`), Comlink, OxiPNG, MuPDF, modelos de fondo, resumen por frases y tablas de Word. Los `*-banco.ts` son mediciones; algunos necesitan archivos privados.
 
 ### En el navegador
 
@@ -213,6 +215,7 @@ Sirve la app en :8799 y usa Chrome con perfil nuevo. Para automatizar, `npm:pupp
 
 | Función | Prueba y resultado esperado |
 | --- | --- |
+| EPUB a PDF | EPUB con portada en SVG e índice. Verificar portada única, destinos, Cancelar y segunda conversión sin red. |
 | Office a PDF | `.docx`, `.xlsx` y un `.pptx` con sombras y fuentes incrustadas. Deben terminar y verse completos. |
 | Unir, Dividir, Organizar | Unir dos PDF; dividir con `1-3, 5, 8-`; girar, quitar y mover. Revisar número y orden de páginas, y probar Cancelar. |
 | Comprimir PDF | PDF con fotos en los tres niveles. Pesa menos y el texto se sigue copiando. |

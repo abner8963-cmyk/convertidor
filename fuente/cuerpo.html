@@ -16,6 +16,7 @@
     <h2 class="grupo">PDF</h2>
     <ul class="portada">
       <li><a href="#office"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h4"/></svg><b>Office a PDF</b><span>Word, Excel y PowerPoint</span></a></li>
+      <li><a href="#epubapdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M6 9l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1"/></svg><b>EPUB a PDF</b><span>Libros electrónicos a PDF</span></a></li>
       <li><a href="#unir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="8" height="11" rx="1.5"/><rect x="13" y="9" width="8" height="11" rx="1.5"/><path d="M11 9.5h2"/></svg><b>Unir PDF</b><span>Varios archivos en uno solo</span></a></li>
       <li><a href="#dividir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M4 14h3M10 14h4M17 14h3" stroke-dasharray="0"/></svg><b>Dividir PDF</b><span>Sacar páginas o rangos</span></a></li>
       <li><a href="#organizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="8" rx="1.3"/><rect x="14" y="3" width="7" height="8" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><path d="M15 16.5a3 3 0 1 1 1 3.4M15 20v-2.6h2.6"/></svg><b>Organizar páginas</b><span>Girar, quitar y reordenar</span></a></li>
@@ -976,6 +977,41 @@
     </section>
   </div>
 
+
+  <div id="vista-epubapdf" hidden>
+    <p class="volver"><a href="#">← Todas las herramientas</a></p>
+    <h2>EPUB a PDF</h2>
+    <section class="tarjeta">
+      <div class="zona" id="zonaEP" tabindex="0" role="button" aria-label="Elegir un EPUB">
+        <b>Elige o arrastra un EPUB</b>
+        <span id="infoEP">El libro se convierte en tu dispositivo.</span>
+      </div>
+      <input type="file" id="archivoEP" hidden accept=".epub,application/epub+zip">
+      <div id="opcionesEP" hidden>
+        <label>Tamaño de página
+          <select id="tamEP">
+            <option value="612,792">Carta</option>
+            <option value="595.28,841.89">A4</option>
+            <option value="419.53,595.28">A5</option>
+            <option value="432,648">6 × 9 pulgadas</option>
+          </select>
+        </label>
+        <label>Tamaño de letra
+          <select id="letraEP">
+            <option value="10">Pequeña (10 pt)</option>
+            <option value="12" selected>Normal (12 pt)</option>
+            <option value="14">Grande (14 pt)</option>
+          </select>
+        </label>
+        <div class="acciones">
+          <button id="botonEP">Convertir a PDF</button>
+          <button class="secundario" id="cancelarEP" hidden>Cancelar</button>
+        </div>
+      </div>
+      <p class="aviso" id="avisoEP" aria-live="polite"></p>
+      <ul class="filas" id="salidaEP"></ul>
+    </section>
+  </div>
 
   <div id="vista-pdfamarkdown" hidden>
     <p class="volver"><a href="#">← Todas las herramientas</a></p>

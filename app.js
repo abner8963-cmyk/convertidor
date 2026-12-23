@@ -1,3 +1,4 @@
+import { archivosDelZip } from "./lib/zip.mjs";
 import { capaDeTexto, envolver, giroDe, tamVisible, necesitaFuenteOcr, incrustarFuenteOcr } from "./lib/capa-ocr.mjs";
 import * as trabajos from "./lib/trabajos.mjs";
 import { abrirImagen, centroEn, colocar, crc32, escalar, esHeic, formatoDe, guardarImagen, lienzoNuevo, medirTexto,
@@ -144,32 +145,6 @@ async function reiniciar() {
 // PowerPoint (y Canva al exportar) guarda las fuentes dentro del .pptx en ppt/fonts/*.fntdata,
 // en formato EOT. El LibreOffice de escritorio las lee; el del navegador no, y cambia la letra
 // por otra más ancha (los textos se salen de sus cuadros). Aquí se sacan como .ttf normales.
-async function archivosDelZip(bytes, quiero) {
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let fin = -1;
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
-    if (v.getUint32(i, true) === 0x06054b50) { fin = i; break; }
-  }
-  if (fin < 0) return [];
-  const total = v.getUint16(fin + 10, true);
-  let p = v.getUint32(fin + 16, true);
-  const salida = [];
-  for (let k = 0; k < total && v.getUint32(p, true) === 0x02014b50; k++) {
-    const metodo = v.getUint16(p + 10, true), tam = v.getUint32(p + 20, true);
-    const largoNombre = v.getUint16(p + 28, true), extra = v.getUint16(p + 30, true), coment = v.getUint16(p + 32, true);
-    const local = v.getUint32(p + 42, true);
-    const nombre = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + largoNombre));
-    p += 46 + largoNombre + extra + coment;
-    if (!quiero(nombre) || (metodo !== 0 && metodo !== 8)) continue;
-    const ini = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
-    const crudo = bytes.subarray(ini, ini + tam);
-    const datos = metodo === 0 ? crudo.slice() : new Uint8Array(await new Response(
-      new Blob([crudo]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
-    salida.push({ nombre, datos });
-  }
-  return salida;
-}
-
 function eotATtf(b) {
   if (b.length < 16) return null;
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -489,6 +464,7 @@ function zonaDeArchivos(zona, entrada, alRecibir, convertirHeic = true) {
   for (const ev of ["dragleave", "drop"]) zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.remove("encima"); });
   zona.addEventListener("drop", (e) => recibir([...e.dataTransfer.files]));
 }
+const esEpub = (f) => /\.epub$/i.test(f.name) || f.type === "application/epub+zip";
 const esPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 const sinExt = (n) => n.replace(/\.pdf$/i, "");
 
@@ -515,6 +491,7 @@ const RUTAS_IMG = ["imagenes", "comprimir-imagen", "cambiar-tamano", "convertir-
 const MIME_OFFICE = /^application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)$/i;
 
 function rutasParaArchivo(f, compartido = false) {
+  if (esEpub(f)) return ["epubapdf"];
   if (esPdf(f)) return compartido ? [...RUTAS_PDF, "reparar", "formulario", "sacarimagenes"] : RUTAS_PDF;
   if (pareceImagen(f)) {
     if (!compartido) return RUTAS_IMG;
@@ -781,7 +758,7 @@ let miniWorker = null, miniWorkerRoto = false;
 let arrastrada = null;
 let colaPintar = Promise.resolve();
 
-async function mupdfListoParaMiniaturas() {
+async function mupdfDisponible() {
   if (mupdfEnSesion) return true;
   try {
     const cache = await caches.open(CACHE_MUPDF);
@@ -831,7 +808,7 @@ function pedirMini(mensaje, transferibles = []) {
   });
 }
 async function abrirFuenteMini(fuente) {
-  if (miniWorkerRoto || !(await mupdfListoParaMiniaturas())) return;
+  if (miniWorkerRoto || !(await mupdfDisponible())) return;
   try {
     const buf = await fuente.f.arrayBuffer();
     const id = ++siguienteFuenteMini;
@@ -6565,3 +6542,47 @@ prepararVistaIa("Traducir", traducirNube);
 prepararVistaIa("Resumir", resumirPdf);
 $("copiarResumen").onclick = () => copiarNube($("textoResumen").textContent, "avisoResumir");
 if (!devolverTurnstile()) verVista();
+
+// ---------------------------------------------------------------- EPUB a PDF
+let libroEP, workerEP;
+zonaDeArchivos($("zonaEP"), $("archivoEP"), (archivos) => {
+  if (workerEP) return;
+  libroEP = archivos.find(esEpub);
+  $("infoEP").textContent = libroEP ? libroEP.name : "Elige un archivo EPUB.";
+  $("opcionesEP").hidden = !libroEP;
+  $("salidaEP").replaceChildren();
+  aviso("avisoEP", "");
+}, false);
+
+function terminarEP(texto, error = false) {
+  workerEP?.terminate();
+  workerEP = null;
+  $("botonEP").disabled = $("tamEP").disabled = $("letraEP").disabled = false;
+  $("cancelarEP").hidden = true;
+  aviso("avisoEP", texto, error);
+}
+$("cancelarEP").onclick = () => terminarEP("Cancelado.");
+$("botonEP").onclick = async () => {
+  if (!libroEP || workerEP) return;
+  $("salidaEP").replaceChildren();
+  $("botonEP").disabled = $("tamEP").disabled = $("letraEP").disabled = true;
+  $("cancelarEP").hidden = false;
+  const fallo = "No se pudo iniciar la conversión. Revisa tu conexión a internet.";
+  try {
+    const worker = workerEP = new Worker(new URL("lib/epub.worker.mjs", base), { type: "module" });
+    worker.onerror = () => { if (worker === workerEP) terminarEP(fallo, true); };
+    worker.onmessage = ({ data }) => {
+      if (worker !== workerEP) return;
+      if (data.error) return terminarEP(data.error, true);
+      if (data.texto) return aviso("avisoEP", data.texto);
+      const nombre = libroEP.name.replace(/\.epub$/i, "") + ".pdf";
+      filaDescarga($("salidaEP"), data.pdf, nombre, "PDF");
+      terminarEP("PDF listo.");
+    };
+    // El worker importa MuPDF directamente. El service worker guarda la descarga.
+    const listo = await mupdfDisponible();
+    if (worker !== workerEP) return;
+    aviso("avisoEP", listo ? "Abriendo el libro…" : "Descargando MuPDF por primera vez…");
+    worker.postMessage({ archivo: libroEP, tam: $("tamEP").value.split(",").map(Number), letra: Number($("letraEP").value) });
+  } catch { terminarEP(fallo, true); }
+};

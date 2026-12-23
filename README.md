@@ -28,6 +28,13 @@ de datos móviles que no llegan a GitHub Pages por IPv4).
   los pone `_headers`; GitHub Pages no deja configurarlos, así que ahí los pone `sw.js` (un service worker), que además sirve los
   archivos guardados y deja la página funcionando sin internet.
 
+## EPUB a PDF
+
+MuPDF.js 1.28.6 convierte el libro en un Web Worker del navegador. Permite elegir Carta,
+A4, A5 o 6 × 9 pulgadas y letra de 10, 12 o 14 puntos. Busca la portada en el OPF y
+convierte el índice de navegación en marcadores del PDF. Puedes cancelar la conversión.
+La primera vez se descarga el motor y queda disponible sin conexión.
+
 ## Proteger y quitar contraseña
 
 Lo hace [qpdf](https://github.com/qpdf/qpdf) 12.2.0 (Apache-2.0) compilado a WebAssembly, del paquete
