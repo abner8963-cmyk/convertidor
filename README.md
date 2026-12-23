@@ -55,6 +55,24 @@ dibujos que aún no conoce (unas 100 en un libro de 2,000) y escribe en cada fue
 Las hojas quedan intactas y el archivo casi no crece. Lo que el OCR no puede leer con los idiomas elegidos
 se queda como estaba.
 
+## Pedir firmas
+
+Elige un PDF y crea un archivo «(para firmar).navaja» de hasta 24 MB. Compártelo por
+WhatsApp o correo y envía las instrucciones con el código por otro medio. Quien firma
+abre el archivo en **Pedir firmas**, escribe el código, coloca la firma y devuelve el
+archivo «(firmado).navaja». Ábrelo en la misma herramienta para descargar el PDF.
+
+El navegador guarda nombre, fecha y código en `localStorage` para abrir la respuesta.
+Puedes olvidar cada código. Conserva una copia si cambias de navegador o borras sus datos.
+El archivo no caduca. Su nombre externo es visible y cualquiera con el código y el archivo
+puede leerlo y generar una respuesta.
+
+La versión 1 lleva la marca ASCII `NAVAJA`, versión y tipo (un byte cada uno, tipo 0 para
+solicitud y 1 para respuesta), sal aleatoria de 16 bytes y verificador de 16 bytes.
+HKDF-SHA-256 deriva del código aleatorio de 100 bits una clave AES de 256 bits y el
+verificador. AES-GCM autentica la cabecera y cifra los metadatos (nombre y mensaje) y
+el PDF. La respuesta conserva la clave y usa un IV nuevo de 12 bytes.
+
 ## Firmar PDF
 
 La firma se dibuja en la página (con el dedo o el ratón) o se saca de una foto, quitándole el papel
@@ -312,12 +330,9 @@ y se reinician a medianoche UTC. Las escrituras de KV se reservan para los archi
 - **HTML a PDF.** Envía la URL pública o el contenido del archivo HTML y las opciones. El Worker
   procesa la página en Browser Rendering: las direcciones, con JavaScript; los archivos (hasta 10 MB),
   sin JavaScript y solo con sus recursos incrustados. La app no guarda la entrada ni el PDF después de la conversión.
-- **Pedir firmas.** El PDF, el nombre y el mensaje viajan en un bloque AES-GCM de 256 bits cifrado
-  en el navegador. Cloudflare KV guarda el original y el firmado con el mismo vencimiento,
-  siete días después de crear la solicitud. Un Durable Object coordina las subidas y guarda el
-  estado, vencimiento y los hashes de los tokens. El dueño puede borrar la solicitud antes.
-  El fragmento del enlace contiene la clave y solo se usa en el navegador. Los enlaces del dueño
-  se guardan localmente para volver a abrirlos.
+- **Enlaces antiguos de Pedir firmas.** Solo se usa la API para completar solicitudes anteriores.
+  Cloudflare KV conserva los archivos cifrados hasta siete días o hasta que el dueño los borre.
+  La clave está en el fragmento del enlace. Las solicitudes nuevas se intercambian por archivo.
 - **Traducir y resumir.** Frases importantes selecciona el texto del PDF en el equipo sin un modelo
   de IA. Si se pide otro idioma, el motor de Firefox traduce solo las frases seleccionadas en el
   equipo. Al traducir un PDF completo o elegir Con IA para resumir, primero se intenta la IA

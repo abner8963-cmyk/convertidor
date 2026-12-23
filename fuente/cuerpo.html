@@ -39,13 +39,13 @@
       <li><a href="#reparar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M14.5 11.5a2.5 2.5 0 0 0-3.3 3.3l-2.2 2.2 1 1 2.2-2.2a2.5 2.5 0 0 0 3.3-3.3l-1.4 1.4-1-1z"/></svg><b>Reparar PDF</b><span>Arreglar uno dañado que no abre</span></a></li>
       <li><a href="#ocr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/></svg><b>Reconocer texto</b><span>OCR de escaneos y fotos</span></a></li>
       <li><a href="#firmar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4.5l5 5L9 20l-5.5.5L4 15z"/><path d="M12.5 6.5l5 5"/><path d="M13 20.5c1.5-1.5 2.5-1.5 3.5 0s2.5 1.5 4 0"/></svg><b>Firmar PDF</b><span>Dibuja tu firma y ponla en la hoja</span></a></li>
+      <li><a href="#pedir-firmas-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h11l4 4v12H4zM8 16l3-3m1 3h4"/></svg><b>Pedir firmas</b><span>Envía un PDF cifrado para que lo firmen</span></a></li>
       <li><a href="#formulario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12.5h2.5M13 12.5h3"/><path d="M8 16.5l1.3 1.3 2.4-2.6"/></svg><b>Llenar formulario</b><span>Escribir en los campos de un PDF</span></a></li>
       <li><a href="#editar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9.5 11h5M12 11v6"/></svg><b>Editar PDF</b><span>Escribir, tapar, resaltar y poner imágenes</span></a></li>
     </ul>
     <h2 class="grupo">Con internet</h2>
     <ul class="portada">
       <li><a href="#html-a-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M8 13l-2 2 2 2m8-4 2 2-2 2"/></svg><b>HTML a PDF</b><span>Convierte una página web o un archivo HTML</span><small class="etiqueta-nube">☁ Usa internet</small></a></li>
-      <li><a href="#pedir-firmas-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h11l4 4v12H4zM8 16l3-3m1 3h4"/></svg><b>Pedir firmas</b><span>Envía un PDF cifrado para que lo firmen</span><small class="etiqueta-nube">☁ Usa internet</small></a></li>
       <li><a href="#traducir-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h12M9 3v2m-4 3c1 4 4 6 8 8m0-11c-1 5-4 8-9 11m10 4 4-9 4 9m-6-3h4"/></svg><b>Traducir PDF</b><span>Descarga la traducción en Word y texto</span><small class="etiqueta-nube">☁ Usa internet</small></a></li>
       <li><a href="#resumir-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h4"/></svg><b>Resumir PDF</b><span>Saca las ideas principales de un PDF</span></a></li>
     </ul>
@@ -99,16 +99,30 @@
 
   <div id="vista-pedir-firmas-pdf" hidden>
     <p class="volver"><a href="#">← Todas las herramientas</a></p>
-    <h2>Pedir firmas <small class="etiqueta-nube">☁ Usa internet</small></h2>
+    <h2>Pedir firmas</h2>
     <section class="tarjeta" id="crearSolicitud">
-      <p>Los archivos se borran del servidor después de 7 días.</p>
+      <p>El PDF y el mensaje se cifran en tu equipo. El archivo puede pesar hasta 24 MB.</p>
       <div class="zona" id="zonaSolicitud" tabindex="0" role="button" aria-label="Elegir PDF"><b>Elige o arrastra un PDF</b><span id="infoSolicitud">Archivo .pdf</span></div>
       <input type="file" id="archivoSolicitud" hidden accept=".pdf,application/pdf">
       <label class="campo">Mensaje para quien firma (opcional)<textarea id="mensajeSolicitud" rows="3" maxlength="2000"></textarea></label>
-      <div class="acciones"><button id="botonSolicitud" disabled>Crear enlaces</button></div>
+      <div class="acciones"><button id="botonSolicitud" disabled>Crear archivo para firmar</button></div>
       <p class="aviso" id="avisoCrearSolicitud" role="status"></p>
-      <div id="enlacesSolicitud"></div>
-      <section id="historialSolicitud" hidden><h3>Tus solicitudes</h3><ul id="listaSolicitud" class="filas"></ul></section>
+      <div id="archivoCreado"></div>
+      <section id="historialSolicitud" hidden><h3>Códigos guardados en este navegador</h3><ul id="listaSolicitud" class="filas"></ul></section>
+    </section>
+    <section class="tarjeta" id="recibirSolicitud">
+      <h3>¿Te mandaron un archivo para firmar?</h3>
+      <label class="campo">Elige el archivo .navaja para firmar o el que te devolvieron firmado.
+        <input type="file" id="archivoNavaja">
+      </label>
+      <form id="pedirCodigo" hidden>
+        <label class="campo">Código<input id="codigoSolicitud" type="text" autocomplete="off" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" required></label>
+        <button>Abrir archivo</button>
+      </form>
+      <p id="avisoNavaja" class="aviso" role="status"></p>
+      <p id="mensajeRecibido" class="mensaje-nube"></p>
+      <div id="archivoFirmado"></div>
+      <ul class="filas" id="pdfRecibido"></ul>
     </section>
     <section class="tarjeta" id="abrirSolicitud" hidden>
       <p>La solicitud se borra del servidor después de 7 días.</p>

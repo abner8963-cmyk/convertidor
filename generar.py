@@ -338,7 +338,7 @@ PAGINAS = [
      []),
 ]
 
-NUBE = {"html-a-pdf", "pedir-firmas-pdf", "traducir-pdf", "resumir-pdf"}
+NUBE = {"html-a-pdf", "traducir-pdf", "resumir-pdf"}
 
 PAGINAS += [
     ("html-a-pdf", "html-a-pdf", "HTML a PDF",
@@ -348,11 +348,13 @@ PAGINAS += [
      [("¿Qué se manda al servidor?", "Si pegas una dirección, se manda con las opciones a Cloudflare Browser Rendering, que abre la página y devuelve el PDF; Navaja PDF no guarda nada. Si el servicio no está disponible, te explicamos cómo guardarla con «Imprimir → Guardar como PDF» de tu navegador. Un archivo .html no sale de tu equipo: se abre la ventana de impresión de tu navegador."),
       ("¿Por qué faltan partes de la página?", "Si pegas una dirección, la página se abre con JavaScript, pero puede faltar lo que pide iniciar sesión, lo que tarda mucho en cargar y los avisos o botones flotantes, que se quitan para que no tapen el texto. Si eliges un archivo .html, se convierte sin JavaScript y solo con las imágenes y estilos que traiga incluidos.")]),
     ("pedir-firmas-pdf", "pedir-firmas-pdf", "Pedir firmas",
-     "Pide a otra persona que firme un PDF y recoge el resultado con un enlace.",
-     ["Elige el PDF y, si quieres, escribe un mensaje.",
-      "Comparte el enlace para quien firma. Guarda tu enlace para recoger el resultado.",
-      "Revisa el estado y descarga el PDF una vez firmado."],
-     [("¿Qué se manda al servidor?", "Cloudflare guarda el PDF, el nombre y el mensaje cifrados durante 7 días como máximo. La clave solo va en el enlace. Puedes borrar la solicitud antes."),
+     "Envía un PDF cifrado para que lo firmen sin subirlo a un servidor.",
+     ["Elige el PDF, añade un mensaje si quieres y pulsa Crear archivo para firmar.",
+      "Envía el archivo .navaja por WhatsApp o correo. Manda las instrucciones con el código por otro medio.",
+      "Quien firma abre el archivo aquí, escribe el código, firma y devuelve el archivo firmado.",
+      "Abre la respuesta aquí y descarga el PDF firmado."],
+     [("¿Dónde queda el código?", "Se guarda en este navegador para abrir la respuesta. Si cambias de dispositivo o borras los datos, tendrás que escribirlo. Guarda una copia."),
+      ("¿Qué se comparte?", "Navaja cifra el PDF, el nombre y el mensaje en tu equipo. El nombre del archivo .navaja queda visible. Quien tenga el archivo y el código puede abrirlo."),
       ("¿Qué tipo de firma se agrega?", "Una firma dibujada o tomada de una foto, como al firmar con pluma.")]),
     ("traducir-pdf", "traducir-pdf", "Traducir PDF",
      "Traduce el texto de un PDF y descárgalo como Word editable y texto.",

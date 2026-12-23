@@ -5588,7 +5588,8 @@ const API = ["localhost", "127.0.0.1"].includes(location.hostname)
 
 const privacidadNube = {
   "html-a-pdf": "Se envían la dirección y las opciones a Cloudflare Browser Rendering, que consulta esa página pública. Navaja PDF no guarda la dirección ni el PDF después de la conversión. Los archivos .html no salen de tu equipo.",
-  "pedir-firmas-pdf": "En Cloudflare se guardan el PDF, su nombre y el mensaje cifrados durante un máximo de 7 días. La clave solo va en el enlace. Puedes borrar la solicitud antes.",
+  // Solo para enlaces del servidor. Quitar después del 2027-01-01.
+  "enlace-antiguo": "En Cloudflare se guardan el PDF, su nombre y el mensaje cifrados durante un máximo de 7 días. La clave solo va en el enlace. Puedes borrar la solicitud antes.",
   "traducir-pdf": "Primero intentamos traducir en tu equipo. Si autorizas usar Cloudflare Workers AI, se envían el texto extraído del PDF y los idiomas. Navaja PDF no guarda el texto después de procesarlo.",
   "resumir-pdf": "No se pudo resumir en tu equipo. Si continúas, Cloudflare Workers AI recibirá el texto del PDF, el idioma y la extensión del resumen. Navaja PDF no guarda el texto en el servidor. Para trabajar sin enviarlo, elige Frases importantes.",
 };
@@ -5858,49 +5859,89 @@ const MAX_SOLICITUD = 24_000_000;
 const claveHistorial = "navajaSolicitudes";
 const codNube = new TextEncoder();
 const decNube = new TextDecoder();
-const codClave = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const decClave = (texto) => Uint8Array.from(atob(texto.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
 const cargarClave = (bytes) => crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 
-// Formato: IV de 12 bytes, seguido del bloque AES-GCM que incluye metadatos y PDF.
-async function cifrarSolicitud(clave, pdf, nombre, mensaje = "") {
+// Tras la cabecera (vacía en enlaces antiguos) van el IV de 12 bytes y el bloque AES-GCM.
+async function cifrarSolicitud(clave, pdf, nombre, mensaje = "", cabecera = new Uint8Array()) {
   const meta = codNube.encode(JSON.stringify({ nombre, mensaje }));
   const total = 4 + meta.length + pdf.byteLength;
-  if (total + 28 > MAX_SOLICITUD) throw new Error("El archivo cifrado debe pesar hasta 24 MB.");
+  if (total + 28 + cabecera.length > MAX_SOLICITUD) throw new Error("El archivo cifrado debe pesar hasta 24 MB.");
   const claro = new Uint8Array(total);
   new DataView(claro.buffer).setUint32(0, meta.length);
   claro.set(meta, 4);
   claro.set(new Uint8Array(pdf), 4 + meta.length);
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const cifrado = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, clave, claro);
-  return new Blob([iv, cifrado], { type: "application/octet-stream" });
+  const cifrado = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: cabecera }, clave, claro);
+  return new Blob([cabecera, iv, cifrado], { type: "application/octet-stream" });
 }
 
-async function descifrarSolicitud(clave, resp) {
+async function descifrarSolicitud(clave, resp, cabecera = new Uint8Array()) {
   try {
     const bytes = new Uint8Array(await resp.arrayBuffer());
-    const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, clave, bytes.subarray(12));
+    const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12), additionalData: cabecera }, clave, bytes.subarray(12));
     const largo = new DataView(claro).getUint32(0);
     if (!largo || largo + 4 >= claro.byteLength) throw new Error();
     const { nombre, mensaje } = JSON.parse(decNube.decode(new Uint8Array(claro, 4, largo)));
     if (typeof nombre !== "string" || typeof mensaje !== "string") throw new Error();
     return { nombre, mensaje, bytes: new Uint8Array(claro, 4 + largo) };
   } catch {
+    if (cabecera.length) throw new Error("El archivo está dañado.");
     throw new Error("No pudimos abrir el archivo cifrado. Usa el enlace completo que incluye la clave.");
   }
 }
 
-function enlaceSolicitud(tipo, id, token, clave) {
-  const url = new URL(urlDe(RUTA_FIRMAS));
-  url.search = new URLSearchParams({ [tipo]: id, t: token });
-  url.hash = clave;
-  return url.href;
+// .navaja v1: NAVAJA, versión, tipo, sal (16), verificador (16), IV y bloque AES-GCM.
+// Toda la cabecera se autentica. La respuesta conserva la sal y usa un IV nuevo.
+const alfabetoFirma = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+const magiaFirma = "NAVAJA";
+const largoCabecera = 40;
+
+function nuevoCodigo() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(20)), b => alfabetoFirma[b & 31])
+    .join("").match(/.{5}/g).join("-");
+}
+
+async function clavesFirma(codigo, sal) {
+  const limpio = codigo.toUpperCase().replace(/[\s-]/g, "");
+  if (limpio.length !== 20 || [...limpio].some(c => !alfabetoFirma.includes(c))) return null;
+  const base = await crypto.subtle.importKey("raw", codNube.encode(limpio), "HKDF", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({
+    name: "HKDF", hash: "SHA-256", salt: sal, info: codNube.encode("Navaja PDF firmas v1"),
+  }, base, 384));
+  return { clave: await cargarClave(bits.subarray(0, 32)), verificador: bits.subarray(32) };
+}
+
+async function crearNavaja(codigo, pdf, nombre, mensaje) {
+  const cabecera = new Uint8Array(largoCabecera);
+  cabecera.set(codNube.encode(magiaFirma));
+  cabecera[6] = 1;
+  const sal = crypto.getRandomValues(cabecera.subarray(8, 24));
+  const { clave, verificador } = await clavesFirma(codigo, sal);
+  cabecera.set(verificador, 24);
+  return cifrarSolicitud(clave, pdf, nombre, mensaje, cabecera);
+}
+
+async function leerNavaja(archivo) {
+  if (archivo.size > MAX_SOLICITUD) throw new Error("El archivo supera los 24 MB.");
+  const cabecera = new Uint8Array(await archivo.slice(0, largoCabecera).arrayBuffer());
+  if (decNube.decode(cabecera.subarray(0, 6)) !== magiaFirma) throw new Error("Este archivo no es de Navaja. Elige un .navaja.");
+  if (archivo.size <= largoCabecera + 32 || cabecera[7] > 1) throw new Error("El archivo está dañado.");
+  if (cabecera[6] !== 1) throw new Error("Esta versión del archivo no es compatible.");
+  return { cabecera, firmado: cabecera[7] === 1, cuerpo: archivo.slice(largoCabecera) };
+}
+
+async function abrirNavaja({ cabecera, cuerpo }, codigo) {
+  const claves = await clavesFirma(codigo, cabecera.subarray(8, 24));
+  if (!claves || !claves.verificador.every((b, i) => b === cabecera[24 + i])) return null;
+  const datos = await descifrarSolicitud(claves.clave, cuerpo, cabecera);
+  return { ...datos, clave: claves.clave };
 }
 
 function listaSolicitudes() {
   try {
     const filas = JSON.parse(localStorage.getItem(claveHistorial) || "[]");
-    return Array.isArray(filas) ? filas.filter((f) => f && Date.parse(f.vence) > Date.now()) : [];
+    return Array.isArray(filas) ? filas.filter((f) => f && (typeof f.codigo === "string" || Date.parse(f.vence) > Date.now())) : [];
   } catch { return []; }
 }
 
@@ -5916,6 +5957,18 @@ function pintarSolicitudes() {
   $("historialSolicitud").hidden = !filas.length;
   for (const fila of filas) {
     const li = document.createElement("li");
+    if (fila.codigo) {
+      const detalle = document.createElement("details");
+      const titulo = document.createElement("summary");
+      titulo.textContent = fila.nombre + " · " + new Date(fila.fecha).toLocaleDateString("es-MX");
+      detalle.append(titulo, fila.codigo, " ", botonSolicitudSecundario("Olvidar código", () => {
+        if (guardarSolicitudes(listaSolicitudes().filter(f => f.codigo !== fila.codigo))) pintarSolicitudes();
+        else aviso("avisoCrearSolicitud", "No se pudo borrar el código.", true);
+      }));
+      li.append(detalle);
+      lista.append(li);
+      continue;
+    }
     const link = document.createElement("a");
     link.href = fila.dueno;
     link.textContent = fila.nombre;
@@ -5924,7 +5977,7 @@ function pintarSolicitudes() {
   }
 }
 
-function botonNube(texto, accion) {
+function botonSolicitudSecundario(texto, accion) {
   const boton = document.createElement("button");
   boton.type = "button";
   boton.className = "secundario";
@@ -5943,28 +5996,42 @@ async function copiarNube(texto, id, alternativa) {
   }
 }
 
-function pintarEnlace(titulo, enlace) {
-  const etiqueta = document.createElement("label");
-  etiqueta.className = "campo";
-  etiqueta.textContent = titulo;
-  const caja = document.createElement("input");
-  caja.type = "text";
-  caja.readOnly = true;
-  caja.value = enlace;
-  etiqueta.append(caja);
+function mostrarArchivo(destino, blob, nombre, codigo) {
+  const archivo = new File([blob], nombre, { type: blob.type });
+  const descargar = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(archivo);
+    a.download = nombre;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
   const acciones = document.createElement("div");
   acciones.className = "acciones";
-  acciones.append(botonNube("Copiar", () => copiarNube(enlace, "avisoCrearSolicitud", caja)));
-  if (navigator.share) acciones.append(botonNube("Compartir", async () => {
-    try { await navigator.share({ title: titulo, url: enlace }); }
-    catch (e) { if (e.name !== "AbortError") aviso("avisoCrearSolicitud", "No se pudo compartir. Puedes copiar el enlace.", true); }
-  }));
-  $("enlacesSolicitud").append(etiqueta, acciones);
+  acciones.append(botonSolicitudSecundario("Compartir archivo", async () => {
+    try {
+      const datos = { files: [archivo] };
+      if (navigator.share && navigator.canShare?.(datos)) await navigator.share(datos);
+      else descargar();
+    } catch (e) { if (e.name !== "AbortError") descargar(); }
+  }), botonSolicitudSecundario("Descargar archivo", descargar));
+  destino.replaceChildren(nombre, acciones);
+  if (!codigo) return;
+  const instrucciones = document.createElement("textarea");
+  instrucciones.readOnly = true;
+  instrucciones.rows = 4;
+  instrucciones.value = `Abre ${urlDe(RUTA_FIRMAS)} y elige el archivo .navaja que te mandé. Escribe el código ${codigo}, firma el PDF y devuélveme el archivo firmado.`;
+  const etiqueta = document.createElement("label");
+  etiqueta.className = "campo";
+  etiqueta.textContent = "Código " + codigo + ". Envía estas instrucciones por otro medio o en un mensaje aparte.";
+  etiqueta.append(instrucciones);
+  destino.append(etiqueta, botonSolicitudSecundario("Copiar instrucciones", () => copiarNube(instrucciones.value, "avisoCrearSolicitud", instrucciones)));
 }
 
 let pdfSolicitud;
 zonaDeArchivos($("zonaSolicitud"), $("archivoSolicitud"), (fs) => {
   pdfSolicitud = fs.find(esPdf);
+  $("archivoCreado").replaceChildren();
+  aviso("avisoCrearSolicitud", "");
   $("infoSolicitud").textContent = pdfSolicitud?.name || "Elige un archivo PDF.";
   $("botonSolicitud").disabled = !pdfSolicitud;
 }, false);
@@ -5974,29 +6041,94 @@ $("botonSolicitud").onclick = async () => {
   if (!f) return;
   const boton = $("botonSolicitud");
   boton.disabled = true;
+  $("archivoCreado").replaceChildren();
   aviso("avisoCrearSolicitud", "Preparando el PDF cifrado…");
   try {
     if (f.size >= MAX_SOLICITUD) throw new Error("El archivo cifrado debe pesar hasta 24 MB.");
-    await consentimientoNube(RUTA_FIRMAS);
-    const bytesClave = crypto.getRandomValues(new Uint8Array(32));
-    const body = await cifrarSolicitud(await cargarClave(bytesClave), await f.arrayBuffer(), f.name, $("mensajeSolicitud").value);
-    const r = await usarNube(RUTA_FIRMAS, "/firmas", { method: "POST", body });
-    const { id, tokenFirmante, tokenDueno, vence } = await r.json();
-    const clave = codClave(bytesClave);
-    const firmante = enlaceSolicitud("f", id, tokenFirmante, clave);
-    const dueno = enlaceSolicitud("d", id, tokenDueno, clave);
-    $("enlacesSolicitud").replaceChildren();
-    pintarEnlace("Para quien firma", firmante);
-    pintarEnlace("Tu enlace para recoger el firmado (no lo compartas)", dueno);
-    const guardado = guardarSolicitudes([{ id, nombre: f.name, firmante, dueno, vence }, ...listaSolicitudes()]);
+    const codigo = nuevoCodigo();
+    const mensaje = $("mensajeSolicitud").value;
+    const archivo = await crearNavaja(codigo, await f.arrayBuffer(), f.name, mensaje);
+    if (f !== pdfSolicitud) return;
+    mostrarArchivo($("archivoCreado"), archivo, sinExt(f.name) + " (para firmar).navaja", codigo);
+    const guardado = guardarSolicitudes([{ nombre: f.name, fecha: Date.now(), codigo }, ...listaSolicitudes()]);
     pintarSolicitudes();
-    aviso("avisoCrearSolicitud", guardado ? "Listo. Envía el enlace para quien firma." : "Listo. Copia tu enlace de dueño para conservarlo.");
+    aviso("avisoCrearSolicitud", guardado ? "Código guardado en este navegador." : "Guarda el código para abrir la respuesta. No se pudo guardar aquí.");
   } catch (e) {
-    aviso("avisoCrearSolicitud", mensajeNube(e), e.name !== "AbortError");
+    aviso("avisoCrearSolicitud", e.message, true);
   } finally {
-    boton.disabled = !pdfSolicitud;
+    if (f === pdfSolicitud) boton.disabled = false;
   }
 };
+
+function limpiarRecepcion() {
+  $("archivoNavaja").value = "";
+  $("pedirCodigo").hidden = true;
+  $("codigoSolicitud").value = "";
+  $("mensajeRecibido").textContent = "";
+  $("archivoFirmado").replaceChildren();
+  $("pdfRecibido").replaceChildren();
+  aviso("avisoNavaja", "");
+}
+
+$("archivoNavaja").onchange = async (e) => {
+  const archivo = e.target.files[0];
+  if (!archivo) return;
+  solicitudActual?.control.abort();
+  restaurarEditorFirma();
+  limpiarRecepcion();
+  const s = solicitudActual = { local: true, control: new AbortController() };
+  try {
+    s.datos = await leerNavaja(archivo);
+    if (s !== solicitudActual) return;
+    if (s.datos.firmado) {
+      aviso("avisoNavaja", "Buscando el código guardado…");
+      for (const fila of listaSolicitudes()) {
+        if (!fila.codigo) continue;
+        const abierto = await abrirNavaja(s.datos, fila.codigo);
+        if (s !== solicitudActual) return;
+        if (abierto) return mostrarNavaja(s, abierto);
+      }
+    }
+    aviso("avisoNavaja", archivo.name + " · Escribe el código que " + (s.datos.firmado ? "guardaste." : "recibiste."));
+    $("pedirCodigo").hidden = false;
+    $("codigoSolicitud").focus();
+  } catch (e) {
+    if (s === solicitudActual) aviso("avisoNavaja", e.message, true);
+  }
+};
+
+$("pedirCodigo").onsubmit = async (e) => {
+  e.preventDefault();
+  const s = solicitudActual;
+  if (!s?.datos || s.ocupada) return;
+  s.ocupada = true;
+  try {
+    const abierto = await abrirNavaja(s.datos, $("codigoSolicitud").value);
+    if (s !== solicitudActual) return;
+    if (!abierto) throw new Error("Código incorrecto. Revisa los cuatro grupos o pide otra copia del archivo.");
+    await mostrarNavaja(s, abierto);
+  } catch (e) {
+    if (s === solicitudActual) aviso("avisoNavaja", e.message, true);
+  } finally { s.ocupada = false; }
+};
+
+async function mostrarNavaja(s, { bytes, nombre, mensaje, clave }) {
+  $("pedirCodigo").hidden = true;
+  $("codigoSolicitud").value = "";
+  if (s.datos.firmado) {
+    filaDescarga($("pdfRecibido"), bytes, nombre, "PDF firmado");
+    aviso("avisoNavaja", "Listo. Descarga el PDF firmado.");
+  } else {
+    s.clave = clave;
+    s.cabecera = s.datos.cabecera.slice();
+    s.cabecera[7] = 1;
+    $("mensajeRecibido").textContent = mensaje;
+    aviso("avisoNavaja", nombre);
+    montarEditorRemoto();
+    await cargarEditorFirma(new File([bytes], nombre, { type: "application/pdf" }), s);
+  }
+  s.datos = null;
+}
 
 let solicitudActual;
 let vistaFirmaRemota = "";
@@ -6013,7 +6145,7 @@ function montarEditorRemoto() {
   $("opcionesFirma").hidden = true;
   $("editorSolicitud").append($("editorFirma"));
   $("zonaFirma").hidden = true;
-  $("botonFirma").textContent = "Firmar y enviar";
+  $("botonFirma").textContent = solicitudActual.local ? "Crear archivo firmado" : "Firmar y enviar";
   $("salidaFirma").replaceChildren();
 }
 
@@ -6044,10 +6176,12 @@ function vistaSolicitud(activa) {
   solicitudActual = null;
   restaurarEditorFirma();
   if (!activa) return;
+  limpiarRecepcion();
+  // Enlaces del servidor: quitar después del 2027-01-01.
   const query = new URLSearchParams(location.search);
   const f = query.get("f"), d = query.get("d"), token = query.get("t");
   const hayEnlace = query.has("f") || query.has("d");
-  $("crearSolicitud").hidden = hayEnlace;
+  $("recibirSolicitud").hidden = $("crearSolicitud").hidden = hayEnlace;
   $("abrirSolicitud").hidden = !hayEnlace;
   if (!hayEnlace) { pintarSolicitudes(); return; }
   $("notaSolicitud").textContent = "";
@@ -6069,7 +6203,7 @@ function vistaSolicitud(activa) {
 }
 
 function apiSolicitud(s, metodo = "GET", parte = "", body) {
-  return usarNube(RUTA_FIRMAS, "/firmas/" + s.id + parte + "?" + new URLSearchParams({ t: s.token }),
+  return usarNube("enlace-antiguo", "/firmas/" + s.id + parte + "?" + new URLSearchParams({ t: s.token }),
     { method: metodo, body, signal: s.control.signal });
 }
 
@@ -6108,6 +6242,16 @@ $("verSolicitud").onclick = () => operacionSolicitud($("verSolicitud"), async (s
 
 async function enviarFirma(s, bytes, nombre) {
   s.control.signal.throwIfAborted();
+  if (s.local) {
+    const archivo = await cifrarSolicitud(s.clave, bytes, nombre, "", s.cabecera);
+    if (s !== solicitudActual) return;
+    restaurarEditorFirma();
+    mostrarArchivo($("archivoFirmado"), archivo, sinExt(nombre) + ".navaja");
+    aviso("avisoNavaja", "Mándaselo de regreso a quien te lo pidió.");
+    $("recibirSolicitud").scrollIntoView({ block: "nearest" });
+    return;
+  }
+  // Enlaces del servidor: quitar después del 2027-01-01.
   const clave = await cargarClave(decClave(s.clave));
   const cuerpo = await cifrarSolicitud(clave, bytes, nombre);
   await apiSolicitud(s, "PUT", "", cuerpo);

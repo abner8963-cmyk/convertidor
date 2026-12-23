@@ -1,6 +1,6 @@
 # CLAUDE.md: contexto de Navaja PDF
 
-Estado al 2026-12-23 (service worker `VERSION` 49). Al terminar un cambio importante, actualiza este archivo.
+Estado al 2026-12-23 (service worker `VERSION` 50). Al terminar un cambio importante, actualiza este archivo.
 Otros documentos: `README.md` (cómo funciona cada pieza y licencias), `PLAN.md` (fases y lista de repos por probar) y `pruebas/*.md` (mediciones).
 
 > El repo es **público** y GitHub Pages sirve también los `.md`. No escribas aquí claves, datos personales ni nombres de archivos privados.
@@ -109,7 +109,7 @@ Hay 38 herramientas publicadas y EPUB a PDF en la rama de prueba. Se probaron en
 - **Convertir a PDF**: Office (Word, Excel, PowerPoint, ODT/ODS/ODP, RTF, TXT, CSV), imágenes, EPUB, HTML ☁.
 - **Convertir desde PDF**: imágenes, Word (con tablas editables si tienen bordes), Markdown, PowerPoint, Excel, PDF/A (1b, 2b, 3b), sacar imágenes.
 - **Organizar**: unir, dividir, organizar (girar, quitar, mover, hojas en blanco; miniaturas con MuPDF si ya está en caché y PDF.js como respaldo; si PDF.js rechaza un PDF dañado, lo repara MuPDF con `abrirConPdfJsOReparar`), recortar, comparar.
-- **Editar y firmar**: editar (texto, formas, dibujo, imagen, borrar de verdad), firmar con firma dibujada o de foto, llenar formularios, números de página, marca de agua, pedir firmas ☁.
+- **Editar y firmar**: editar (texto, formas, dibujo, imagen, borrar de verdad), firmar con firma dibujada o de foto, llenar formularios, números de página, marca de agua, pedir firmas por archivo .navaja sin servidor.
 - **Optimizar y seguridad**: comprimir, reparar, proteger (AES-256), quitar contraseña.
 - **Texto**: OCR (español, inglés, griego antiguo, hebreo; repara PDF con texto roto), escanear documento, traducir, resumir.
 - **Imágenes**: comprimir, cambiar tamaño, recortar, convertir (incluye HEIC), girar, marca de agua, quitar fondo (Personas/Objetos), mejorar foto, difuminar caras. YuNet revisa la foto completa y, si el lado largo supera 640 px, también las cuatro esquinas (56 % del ancho y alto).
@@ -120,7 +120,8 @@ Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cl
 ## 5. A medias, errores conocidos y deuda
 
 **A medias**
-- Fase 5b (no depender de Cloudflare, por sus límites; decisión del dueño del 2026-12-21, HTML incluido): HTML a PDF con archivo ya no usa Cloudflare; con URL se queda en Cloudflare (decisión del 2026-12-21: Hugging Face pide PRO para Docker y no hay otro servidor posible). Falta pedir firmas sin servidor y quitar Cloudflare de traducir y resumir.
+- Pedir firmas ya funciona por archivo. Quitar después del 2027-01-01 la compatibilidad con enlaces antiguos y revisar la retirada de la API de firmas.
+- Fase 5b (no depender de Cloudflare, por sus límites; decisión del dueño del 2026-12-21, HTML incluido): HTML a PDF con archivo ya no usa Cloudflare; con URL se queda en Cloudflare (decisión del 2026-12-21: Hugging Face pide PRO para Docker y no hay otro servidor posible). Falta quitar Cloudflare de traducir y resumir.
 - Sin probar en celular: EPUB a PDF, Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir, Resumir con IA y Quitar fondo.
 - Reparar texto roto con griego o hebreo no se ha probado en el navegador.
 
@@ -152,7 +153,7 @@ No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se constr
 1. Probar en celular lo listado en §5, incluido el consumo de memoria con EPUB grandes. El dueño decidió dejarlo para después de pulir la versión de computadora.
 2. HTML a PDF: arreglos en `servidor/src/html-pagina.js` (medidos en `pruebas/html-a-pdf.md`); el servidor `navaja-api` se publica aparte.
 3. Calidad con 20–30 archivos reales y mejoras de OCR.
-4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir (ojo: desde 2026-12 Hugging Face pide PRO para Spaces Gradio y Docker).
+4. Fase 5b: Space de Hugging Face para traducir y resumir (ojo: desde 2026-12 Hugging Face pide PRO para Spaces Gradio y Docker).
 5. Repos: la lista de `PLAN.md` quedó revisada el 2026-12-21; ninguno más se integró (informes en `pruebas/caras.md`, `anydoc.md` y `escanear.md`). Mejoras que salieron y faltan: en PDF a Markdown, títulos «1. Ingresos», no perder la primera y última fila de tablas sin bordes y quitar títulos hechos de fórmulas; en Escanear, buscar la hoja por bordes cuando el fondo es claro. ffmpeg.wasm queda para herramientas nuevas de audio y video.
 6. Fase 6, lanzamiento: ícono propio, privacidad y contacto, inglés, dominio (pensado `navajapdf.me`), estadísticas sin cookies, donaciones, Play Store (TWA).
 7. Más adelante: MuPDF en más herramientas, «Limpiar PDF», quitar datos ocultos de fotos, firma con certificado (e.firma), docling/marker en el Space, web-llm.
@@ -197,7 +198,7 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 - **pdf-lib parcheado**: acepta escapes hexadecimales en minúsculas; sin eso se perdía texto. No lo reemplaces sin conservar el arreglo.
 - **qpdf WASM no repara** (compilado sin excepciones); por eso Reparar sigue con MuPDF, reconstructor propio y, al final, imágenes.
 - **Durable Objects para cuotas**: evita gastar las escrituras de KV del plan gratis.
-- **Firmas cifradas en el navegador**: la clave solo viaja en el `#` del enlace; caducan en 7 días.
+- **Firmas cifradas en el navegador**: archivos .navaja de hasta 24 MB, HKDF y AES-GCM. El código aleatorio de 100 bits se manda aparte y se guarda en `navajaSolicitudes` para abrir la respuesta. Solo los enlaces antiguos caducan a los 7 días.
 - **Llama 3.3 70B para resumir en Cloudflare**: el modelo de 8B confundía datos.
 - **Medido y descartado**: Scribe.js (peor español a 150/300 ppp y +16.6 MB), MozJPEG (archivos 15 % más grandes), WebP de jSquash (ganancia mínima), pdf2docx (41 MB y 13–52 veces más lento). OxiPNG quedó solo en «Mucho» porque tarda unas 3 veces más.
 
@@ -206,10 +207,10 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 ### Automáticas
 
 ```sh
-deno test -A --no-lock pruebas/      # 52 pruebas; todas pasan al 2026-12-23
+deno test -A --no-lock pruebas/      # 56 pruebas; todas pasan al 2026-12-23
 ```
 
-Cubren EPUB (portada y marcadores), Bergamot, capa OCR (necesita `pdftotext`), Comlink, OxiPNG, MuPDF, modelos de fondo, resumen por frases y tablas de Word. Los `*-banco.ts` son mediciones; algunos necesitan archivos privados.
+Cubren archivos .navaja, EPUB (portada y marcadores), Bergamot, capa OCR (necesita `pdftotext`), Comlink, OxiPNG, MuPDF, modelos de fondo, resumen por frases y tablas de Word. Los `*-banco.ts` son mediciones; algunos necesitan archivos privados.
 
 ### En el navegador
 
@@ -234,6 +235,7 @@ Sirve la app en :8799 y usa Chrome con perfil nuevo. Para automatizar, `npm:pupp
 | Resumir | «Frases importantes» sin red; «Con IA» sin Summarizer pide permiso para descargar la IA. Repetir sin red y probar Cancelar. Si se rechaza la descarga, verificar el aviso de Cloudflare. |
 | Imágenes | JPG con orientación EXIF, PNG transparente, WebP y HEIC. Revisar orientación, transparencia y peso. |
 | Quitar fondo, Mejorar, Caras | Persona y objeto; foto de ≤1 MP; foto de grupo. La primera vez baja los modelos. |
-| HTML a PDF, Pedir firmas | Con la API local en `MODO_PRUEBAS`. En producción, Turnstile necesita una persona. En firmas: crear, firmar con el otro enlace, recoger y borrar. |
+| HTML a PDF por URL | Con la API local en `MODO_PRUEBAS`. En producción, Turnstile necesita una persona. |
+| Pedir firmas | En dos perfiles de Chrome, crear, firmar y devolver el .navaja. Abrir la respuesta con el historial y también con el código manual. |
 | Sin internet | Usar la herramienta una vez, cortar la red, recargar y repetir. |
 | Compartir (Android) | Instalar la app y compartirle un PDF o una foto. |
