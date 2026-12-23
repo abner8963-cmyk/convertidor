@@ -1,6 +1,6 @@
 # CLAUDE.md: contexto de Navaja PDF
 
-Estado al 2026-12-23 (service worker `VERSION` 48). Al terminar un cambio importante, actualiza este archivo.
+Estado al 2026-12-23 (service worker `VERSION` 49). Al terminar un cambio importante, actualiza este archivo.
 Otros documentos: `README.md` (cómo funciona cada pieza y licencias), `PLAN.md` (fases y lista de repos por probar) y `pruebas/*.md` (mediciones).
 
 > El repo es **público** y GitHub Pages sirve también los `.md`. No escribas aquí claves, datos personales ni nombres de archivos privados.
@@ -37,6 +37,7 @@ HTML, CSS y JavaScript sin framework, sin npm y sin empaquetador en el sitio. La
 | `lib/epub.worker.mjs`, `lib/epub.mjs`, `lib/zip.mjs` | EPUB a PDF con MuPDF, portada desde el OPF y marcadores. El lector ZIP también se usa para fuentes de PowerPoint. |
 | `lib/capa-ocr.mjs` | Capa de texto invisible del OCR (Unicode). |
 | `lib/resumen-frases.mjs` | Resumen por frases, sin modelo de IA. |
+| `lib/resumen-ia.mjs`, `lib/wllama/` | Resumen local con wllama 4.1.0 en un worker. El navegador guarda Gemma 3 1B IT Q4_K_M (806 MB) aparte del service worker. |
 | `lib/tablas-word.mjs` | Tablas con bordes para PDF a Word. |
 | `lib/fase4/` | Worker con Ghostscript (PDF/A), ONNX Runtime 1.22, MODNet, ISNet, Real-ESRGAN y YuNet. |
 | `lib/` (resto) | pdf-lib 1.17.1 **con parche**, PDF.js 4.10.38, qpdf WASM, libheif, codificador HEIC, Bergamot, jSquash/OxiPNG, Comlink. |
@@ -114,16 +115,17 @@ Hay 38 herramientas publicadas y EPUB a PDF en la rama de prueba. Se probaron en
 - **Imágenes**: comprimir, cambiar tamaño, recortar, convertir (incluye HEIC), girar, marca de agua, quitar fondo (Personas/Objetos), mejorar foto, difuminar caras. YuNet revisa la foto completa y, si el lado largo supera 640 px, también las cuatro esquinas (56 % del ancho y alto).
 - **Generales**: «Seguir con…» otra herramienta, recibir archivos desde «Compartir» en Android, instalación como app, Cancelar en las herramientas pesadas.
 
-Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cloudflare con permiso. Resumir usa por defecto «Frases importantes», sin internet; «Con IA» intenta Chrome → Cloudflare con permiso.
+Traducir intenta en orden: Translator de Chrome → Bergamot en el equipo → Cloudflare con permiso. Resumir usa por defecto «Frases importantes», sin internet; «Con IA» intenta Summarizer de Chrome → wllama (descarga inicial con permiso) → Cloudflare con permiso. Ver `pruebas/resumen-ia.md`.
 
 ## 5. A medias, errores conocidos y deuda
 
 **A medias**
-- Fase 5b (no depender de Cloudflare, por sus límites; decisión del dueño del 2026-12-21, HTML incluido): HTML a PDF con archivo ya no usa Cloudflare; con URL se queda en Cloudflare (decisión del 2026-12-21: Hugging Face pide PRO para Docker y no hay otro servidor posible). Falta resumir con modelo local, pedir firmas sin servidor y quitar Cloudflare de traducir y resumir.
-- Sin probar en celular: EPUB a PDF, Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir y Quitar fondo.
+- Fase 5b (no depender de Cloudflare, por sus límites; decisión del dueño del 2026-12-21, HTML incluido): HTML a PDF con archivo ya no usa Cloudflare; con URL se queda en Cloudflare (decisión del 2026-12-21: Hugging Face pide PRO para Docker y no hay otro servidor posible). Falta pedir firmas sin servidor y quitar Cloudflare de traducir y resumir.
+- Sin probar en celular: EPUB a PDF, Firmar, Editar, OCR, Proteger, herramientas de imagen, Compartir, MuPDF, Traducir, Resumir con IA y Quitar fondo.
 - Reparar texto roto con griego o hebreo no se ha probado en el navegador.
 
 **Errores y límites conocidos**
+- Resumir con Gemma puede mezclar cifras y omitir decisiones. En CPU puede tardar varios minutos.
 - EPUB a PDF usa `doc.style` y conserva los estilos del libro. MuPDF 1.28.6 no aplicó el mínimo con `max()` en la prueba, así que puede quedar texto pequeño.
 - Difuminar caras puede omitir rostros y marcar otras zonas. Revisa los recuadros antes de guardar (medición en `pruebas/caras.md`).
 - HTML a PDF: las tablas y el código anchos se encogen para caber (mínimo 50 %) y la hoja larga sale en una sola hoja (`pruebas/html-a-pdf.md`). Siguen: carruseles (solo la parte visible), tablas de más de ~1,350 px y sitios que tardan más de 20 s. Desde VERSION 47 un archivo `.html` ya no usa Cloudflare: se imprime en el navegador («Guardar como PDF», sin JavaScript). Una URL sigue en Cloudflare; si se acaba el servicio o falla, la app explica cómo imprimir la página desde el navegador.
@@ -150,7 +152,7 @@ No empieces ninguno sin que el dueño lo pida: las ideas se anotan, no se constr
 1. Probar en celular lo listado en §5, incluido el consumo de memoria con EPUB grandes. El dueño decidió dejarlo para después de pulir la versión de computadora.
 2. HTML a PDF: arreglos en `servidor/src/html-pagina.js` (medidos en `pruebas/html-a-pdf.md`); el servidor `navaja-api` se publica aparte.
 3. Calidad con 20–30 archivos reales y mejoras de OCR.
-4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir (ojo: desde 2026-12 Hugging Face pide PRO para Spaces Gradio y Docker); resumir con modelo local de ~1 GB (wllama), **pospuesto por el dueño**.
+4. Fase 5b: pedir firmas por archivo cifrado sin servidor; Space de Hugging Face para traducir y resumir (ojo: desde 2026-12 Hugging Face pide PRO para Spaces Gradio y Docker).
 5. Repos: la lista de `PLAN.md` quedó revisada el 2026-12-21; ninguno más se integró (informes en `pruebas/caras.md`, `anydoc.md` y `escanear.md`). Mejoras que salieron y faltan: en PDF a Markdown, títulos «1. Ingresos», no perder la primera y última fila de tablas sin bordes y quitar títulos hechos de fórmulas; en Escanear, buscar la hoja por bordes cuando el fondo es claro. ffmpeg.wasm queda para herramientas nuevas de audio y video.
 6. Fase 6, lanzamiento: ícono propio, privacidad y contacto, inglés, dominio (pensado `navajapdf.me`), estadísticas sin cookies, donaciones, Play Store (TWA).
 7. Más adelante: MuPDF en más herramientas, «Limpiar PDF», quitar datos ocultos de fotos, firma con certificado (e.firma), docling/marker en el Space, web-llm.
@@ -188,7 +190,7 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 - **Todo local por defecto**: la privacidad es el sentido de la app. Lo que sale del equipo lleva «☁» y pide permiso.
 - **No depender de Cloudflare** (2026-12-21): tiene límites. Orden: equipo → Space de Hugging Face (solo si no pide PRO) → Cloudflare → explicar cómo hacerlo con el navegador. HTML a PDF por URL se queda en Cloudflare: necesita un navegador real en un servidor, Hugging Face ya pide PRO para Docker y el dueño descartó Oracle, Google Cloud, Render/Koyeb y pagar.
 - **Dos sitios**: algunas redes móviles no llegan a GitHub Pages por IPv4; Cloudflare sí responde.
-- **COOP/COEP**: LibreOffice y los hilos de ONNX necesitan `SharedArrayBuffer`. Por eso Turnstile se abre en otra ventana y todo recurso se sirve desde el mismo origen.
+- **COOP/COEP**: LibreOffice y los hilos de ONNX necesitan `SharedArrayBuffer`. Por eso Turnstile se abre en otra ventana y el código se sirve desde el mismo origen. El GGUF de Hugging Face se descarga con CORS.
 - **AGPL-3.0**: permite usar Ghostscript y MuPDF. El codificador HEIC usa Kvazaar (BSD) y no x265 (GPL).
 - **Una página por herramienta**: para aparecer en buscadores.
 - **Modelos de traducción en el repo**: el CDN de Mozilla responde 406 a navegadores que no son Firefox.
@@ -196,7 +198,7 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 - **qpdf WASM no repara** (compilado sin excepciones); por eso Reparar sigue con MuPDF, reconstructor propio y, al final, imágenes.
 - **Durable Objects para cuotas**: evita gastar las escrituras de KV del plan gratis.
 - **Firmas cifradas en el navegador**: la clave solo viaja en el `#` del enlace; caducan en 7 días.
-- **Llama 3.3 70B para resumir**: el modelo de 8B confundía datos.
+- **Llama 3.3 70B para resumir en Cloudflare**: el modelo de 8B confundía datos.
 - **Medido y descartado**: Scribe.js (peor español a 150/300 ppp y +16.6 MB), MozJPEG (archivos 15 % más grandes), WebP de jSquash (ganancia mínima), pdf2docx (41 MB y 13–52 veces más lento). OxiPNG quedó solo en «Mucho» porque tarda unas 3 veces más.
 
 ## 8. Cómo probar
@@ -204,7 +206,7 @@ La app se modifica desde la computadora del dueño y también desde otras sesion
 ### Automáticas
 
 ```sh
-deno test -A --no-lock pruebas/      # 49 pruebas; todas pasan al 2026-12-23
+deno test -A --no-lock pruebas/      # 52 pruebas; todas pasan al 2026-12-23
 ```
 
 Cubren EPUB (portada y marcadores), Bergamot, capa OCR (necesita `pdftotext`), Comlink, OxiPNG, MuPDF, modelos de fondo, resumen por frases y tablas de Word. Los `*-banco.ts` son mediciones; algunos necesitan archivos privados.
@@ -229,7 +231,7 @@ Sirve la app en :8799 y usa Chrome con perfil nuevo. Para automatizar, `npm:pupp
 | PDF/A | Convertir a 2b y validar con veraPDF. |
 | OCR, Escanear | Escaneo a 150 ppp o más y foto de una hoja. Buscar texto en el PDF y revisar el `.txt`. |
 | Traducir | PDF corto inglés → español; luego cortar la red y repetir. En Chrome automatizado el Translator falla y fuerza Bergamot. |
-| Resumir | «Frases importantes» sin red; «Con IA» pide permiso antes de enviar. |
+| Resumir | «Frases importantes» sin red; «Con IA» sin Summarizer pide permiso para descargar la IA. Repetir sin red y probar Cancelar. Si se rechaza la descarga, verificar el aviso de Cloudflare. |
 | Imágenes | JPG con orientación EXIF, PNG transparente, WebP y HEIC. Revisar orientación, transparencia y peso. |
 | Quitar fondo, Mejorar, Caras | Persona y objeto; foto de ≤1 MP; foto de grupo. La primera vez baja los modelos. |
 | HTML a PDF, Pedir firmas | Con la API local en `MODO_PRUEBAS`. En producción, Turnstile necesita una persona. En firmas: crear, firmar con el otro enlace, recoger y borrar. |

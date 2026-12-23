@@ -5590,7 +5590,7 @@ const privacidadNube = {
   "html-a-pdf": "Se envían la dirección y las opciones a Cloudflare Browser Rendering, que consulta esa página pública. Navaja PDF no guarda la dirección ni el PDF después de la conversión. Los archivos .html no salen de tu equipo.",
   "pedir-firmas-pdf": "En Cloudflare se guardan el PDF, su nombre y el mensaje cifrados durante un máximo de 7 días. La clave solo va en el enlace. Puedes borrar la solicitud antes.",
   "traducir-pdf": "Primero intentamos traducir en tu equipo. Si autorizas usar Cloudflare Workers AI, se envían el texto extraído del PDF y los idiomas. Navaja PDF no guarda el texto después de procesarlo.",
-  "resumir-pdf": "Si continúas con IA, se envían a Cloudflare Workers AI el texto extraído del PDF, el idioma y la extensión del resumen. Navaja PDF no guarda el texto después de procesarlo. Puedes elegir Frases importantes para hacer el resumen en tu equipo.",
+  "resumir-pdf": "No se pudo resumir en tu equipo. Si continúas, Cloudflare Workers AI recibirá el texto del PDF, el idioma y la extensión del resumen. Navaja PDF no guarda el texto en el servidor. Para trabajar sin enviarlo, elige Frases importantes.",
 };
 const aceptadasNube = new Set();
 const dialogoNube = $("dialogoNube");
@@ -5600,7 +5600,7 @@ function preguntarNube(titulo, texto, continuar = "Entendido, continuar", alCont
   const tarea = turnoDialogoNube.then(() => new Promise((resolver) => {
     if (signal?.aborted) { resolver(false); return; }
     $("tituloNube").textContent = titulo;
-    $("textoNube").textContent = texto;
+    $("textoNube").replaceChildren(texto);
     $("continuarNube").textContent = continuar;
     $("continuarNube").onclick = alContinuar || null;
     dialogoNube.returnValue = "";
@@ -6223,6 +6223,7 @@ async function leerParaIa(archivo, tarea) {
 }
 
 const MOTOR_LOCAL = "IA de tu navegador, no salió de tu equipo";
+const MOTOR_EQUIPO = "IA en tu equipo (Gemma). Revisa las cifras en el PDF original.";
 const MOTOR_BERGAMOT = "Traductor de Firefox en tu equipo, el texto no salió de tu equipo";
 const MOTOR_SERVIDOR = "Cloudflare Workers AI";
 function elegirMotor(tarea, motor) { $("motor" + tarea.clave).textContent = motor; }
@@ -6385,6 +6386,17 @@ async function resumirNube(bloques, tarea) {
   }
   if (!resumen) {
     signal.throwIfAborted();
+    try {
+      const { resumirEnEquipo } = await import("./lib/resumen-ia.mjs");
+      resumen = await resumirEnEquipo(texto, tarea, preguntarNube, resumirPartes);
+      if (resumen) elegirMotor(tarea, MOTOR_EQUIPO);
+    } catch (e) {
+      signal.throwIfAborted();
+      if (e.name === "AbortError") throw e;
+    }
+  }
+  if (!resumen) {
+    signal.throwIfAborted();
     if (!navigator.onLine) return null;
     resumen = await resumirPartes(texto, async (parte, tam) => {
       const r = await usarNube("resumir-pdf", "/ia/resumir", { ...cuerpoJson({ texto: parte, largo: tam, idioma }), signal });
@@ -6447,8 +6459,8 @@ async function resumirPdf(paginas, bloques, tarea) {
   if (tarea.modoResumen === "ia") {
     resumen = await resumirNube(bloques, tarea);
     if (!resumen) {
-      const usarFrases = await preguntarNube("La IA necesita internet",
-        "El resumen con IA de Chrome no está disponible y estás sin conexión. Puedes resumir con las frases importantes del PDF en tu equipo.",
+      const usarFrases = await preguntarNube("IA local no disponible",
+        "No se pudo usar la IA en tu equipo y estás sin conexión. Puedes resumir con las frases importantes del PDF en tu equipo.",
         "Usar Frases importantes", undefined, signal);
       signal.throwIfAborted();
       if (!usarFrases) throw new DOMException("Operación cancelada.", "AbortError");

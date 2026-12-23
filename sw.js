@@ -7,12 +7,13 @@
 //    si por algo faltan, aquí se arman igual.
 // 3. Guarda la página y sus scripts para que funcione sin internet.
 
-const VERSION = "48";
+const VERSION = "49";
 const CACHE_COMPARTIDO = "convertidor-compartido";
 const CACHE_APP = "convertidor-app-" + VERSION;
 const CACHE_LO = "convertidor-lo-2.7.2";          // cambia solo si cambia LibreOffice
 const CACHE_HEIC = "convertidor-heic-kvazaar-1";
 const ARCHIVOS_HEIC = new Set(["lib/libheif.js", "lib/libheif.wasm", "lib/heic-enc.mjs", "lib/heic-enc.wasm"]);
+const CACHE_WLLAMA = "convertidor-wllama-4.1.0";
 const CACHE_MUPDF = "convertidor-mupdf-1.28.6"; // igual que en app.js
 const CACHE_JSQUASH = "convertidor-jsquash-oxipng-2.3.0";
 const CACHE_TRADUCIR = "convertidor-traducir-2"; // igual que en traducir/modelos.mjs
@@ -23,7 +24,7 @@ const APP = ["./", "index.html", "app.js", "app.css", "manifest.webmanifest", "i
              "pdf-a-pdfa/", "quitar-fondo/", "mejorar-foto/", "difuminar-caras/",
              "html-a-pdf/", "epub-a-pdf/", "pedir-firmas-pdf/", "traducir-pdf/", "resumir-pdf/",
              "lib/comlink/comlink.min.mjs", "lib/trabajos.mjs", "lib/trabajos-cliente.mjs", "lib/trabajos.worker.mjs",
-             "lib/tablas-word.mjs", "lib/resumen-frases.mjs", "traducir/cliente.mjs", "traducir/modelos.mjs",
+             "lib/tablas-word.mjs", "lib/resumen-ia.mjs", "lib/resumen-frases.mjs", "traducir/cliente.mjs", "traducir/modelos.mjs",
              "lib/fase4/worker.js", "lib/capa-ocr.mjs", "lib/pdf-lib.min.js", "lib/pdf.min.mjs", "lib/pdf.worker.min.mjs", "lib/qpdf.js", "lib/qpdf.wasm", "lib/mupdf-pdf.mjs", "lib/miniaturas.worker.mjs", "lib/epub.worker.mjs", "lib/epub.mjs", "lib/zip.mjs", "lo/soffice.js", "lo/soffice.worker.js", "lo/browser.js", "lo/browser.worker.global.js"];
 
 self.addEventListener("install", (e) => {
@@ -33,7 +34,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     for (const nombre of await caches.keys()) {
-      if (nombre !== CACHE_APP && nombre !== CACHE_LO && nombre !== CACHE_OCR && nombre !== CACHE_COMPARTIDO && nombre !== CACHE_HEIC && nombre !== CACHE_FASE4 && nombre !== CACHE_MUPDF && nombre !== CACHE_JSQUASH && nombre !== CACHE_TRADUCIR) await caches.delete(nombre);
+      if (nombre !== CACHE_APP && nombre !== CACHE_LO && nombre !== CACHE_OCR && nombre !== CACHE_COMPARTIDO && nombre !== CACHE_HEIC && nombre !== CACHE_FASE4 && nombre !== CACHE_WLLAMA && nombre !== CACHE_MUPDF && nombre !== CACHE_JSQUASH && nombre !== CACHE_TRADUCIR) await caches.delete(nombre);
     }
     await self.clients.claim();
   })());
@@ -176,6 +177,9 @@ self.addEventListener("fetch", (e) => {
   }
   if ((ruta.startsWith("lib/bergamot/") || ruta.startsWith("traducir/")) && e.request.method === "GET") {
     return e.respondWith(recursoBajoDemanda(e.request, CACHE_TRADUCIR));
+  }
+  if (ruta.startsWith("lib/wllama/") && e.request.method === "GET") {
+    return e.respondWith(recursoBajoDemanda(e.request, CACHE_WLLAMA));
   }
   if (ruta.startsWith("lib/jsquash/") && e.request.method === "GET") {
     return e.respondWith(recursoBajoDemanda(e.request, CACHE_JSQUASH));

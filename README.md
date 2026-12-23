@@ -226,6 +226,25 @@ intermedio. El sitio aloja los diez modelos en gzip (258.98 MB en total) y desca
 solo los archivos que faltan para la traducción elegida. Los tamaños son decimales.
 El resultado se descarga en Word y texto.
 
+## Resumir PDF sin internet
+
+«Frases importantes» sigue siendo la opción inicial. «Con IA» intenta primero el Summarizer
+de Chrome. Si no está disponible, pide permiso para descargar un modelo de Hugging Face.
+El texto se procesa en el navegador. Si rechazas la descarga o falla la IA local, queda
+Cloudflare como último recurso con tu permiso. Sin conexión puedes volver a «Frases importantes».
+
+| Componente | Versión | Licencia | Descarga |
+| --- | --- | --- | ---: |
+| [wllama](lib/wllama/BUILD.md) | 4.1.0 | [MIT](lib/wllama/LICENSE) | 10.32 MB |
+| [Gemma 3 1B IT de Unsloth](https://huggingface.co/unsloth/gemma-3-1b-it-GGUF) | GGUF Q4_K_M | [Condiciones de Gemma](https://gemma.ai/resources/terms/) | 806 MB |
+
+El modelo se descarga directamente de Hugging Face y no se distribuye en el repo.
+El service worker guarda el código al primer uso. wllama guarda el modelo por separado
+en el navegador. Si se borran los datos del sitio, habrá que descargarlo otra vez.
+La inferencia corre en un worker con WebGPU cuando está disponible o con CPU.
+Los documentos largos se resumen por partes. Revisa las cifras y decisiones en el PDF
+original, porque la IA puede equivocarse. Ver [mediciones en Chrome](pruebas/resumen-ia.md).
+
 ## Seguir con otra herramienta
 
 Usa «Seguir con…» junto a «Descargar» para cargar el PDF o la imagen en otra herramienta de Navaja PDF.
@@ -302,7 +321,8 @@ y se reinician a medianoche UTC. Las escrituras de KV se reservan para los archi
 - **Traducir y resumir.** Frases importantes selecciona el texto del PDF en el equipo sin un modelo
   de IA. Si se pide otro idioma, el motor de Firefox traduce solo las frases seleccionadas en el
   equipo. Al traducir un PDF completo o elegir Con IA para resumir, primero se intenta la IA
-  integrada en el navegador. Para traducir también se intenta el motor de Firefox. Con permiso,
+  integrada en el navegador. Después se intenta Firefox para traducir o wllama para resumir.
+  Solo si no se completa en el equipo y con permiso,
   Cloudflare Workers AI recibe texto extraído y las opciones de idioma o extensión. Navaja PDF
   no persiste ese texto ni el resultado en el servidor. La pantalla identifica qué motor se usó.
 
